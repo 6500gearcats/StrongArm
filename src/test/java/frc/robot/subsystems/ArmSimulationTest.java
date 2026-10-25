@@ -1,0 +1,53 @@
+package frc.robot.subsystems;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import frc.robot.Constants.ArmSimulation;
+import frc.robot.RobotTestBase;
+import org.junit.jupiter.api.Test;
+
+class ArmSimulationTest extends RobotTestBase {
+  @Test
+  void modelHasGravityAndProducesFiniteSensorMeasurements() {
+    var io = new ArmIOSim();
+    var inputs = new ArmIO.Inputs();
+    io.updateInputs(inputs);
+    double initial = inputs.angleRadians;
+    for (int i = 0; i < 10; i++) {
+      io.updateInputs(inputs);
+    }
+    assertTrue(inputs.angleRadians < initial, "An unpowered horizontal arm should fall");
+    io.setVoltage(2);
+    for (int i = 0; i < 10; i++) {
+      io.updateInputs(inputs);
+    }
+    assertEquals(2.0, inputs.appliedVolts);
+    assertTrue(Double.isFinite(inputs.angleRadians));
+    assertTrue(Double.isFinite(inputs.velocityRadiansPerSecond));
+    assertTrue(Double.isFinite(inputs.currentAmps));
+    assertTrue(inputs.configured && inputs.connected);
+  }
+
+  @Test
+  void simulationExercisesSharedLimitsAndDashboardTelemetry() {
+    try (Arm arm =
+        new Arm(
+            new ArmIOSim(),
+            ArmSimulation.MIN_ANGLE_RADIANS,
+            ArmSimulation.MAX_ANGLE_RADIANS)) {
+      CommandScheduler.getInstance().schedule(arm.manual(() -> 1));
+      ticks(100);
+      assertTrue(SmartDashboard.getBoolean("Arm/Configured", false));
+      assertTrue(SmartDashboard.getBoolean("Arm/FeedbackValid", false));
+      double angle = SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN);
+      assertTrue(Double.isFinite(angle));
+      assertTrue(angle >= -45 && angle <= 90);
+      assertTrue(SmartDashboard.getBoolean("Arm/OutputBlocked", false));
+      assertTrue(SmartDashboard.getNumber("Arm/CurrentAmps", -1) >= 0);
+      CommandScheduler.getInstance().cancelAll();
+    }
+  }
+}

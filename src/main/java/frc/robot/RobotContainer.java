@@ -1,0 +1,73 @@
+package frc.robot;
+
+import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.XboxController.Button;
+import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
+import edu.wpi.first.wpilibj2.command.button.Trigger;
+import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
+import frc.robot.subsystems.Arm;
+
+/** All controller bindings are here; motor and sensor details stay inside Arm. */
+public class RobotContainer implements AutoCloseable {
+  private final Arm arm;
+  private final CommandXboxController controller;
+
+  public RobotContainer() {
+    this(new Arm(), new CommandXboxController(Constants.Operator.CONTROLLER_PORT));
+  }
+
+  // Constructor injection also lets tests exercise the real bindings using a virtual controller.
+  RobotContainer(Arm arm, CommandXboxController controller) {
+    this.arm = arm;
+    this.controller = controller;
+    configureBindings();
+  }
+
+  private void configureBindings() {
+    Trigger teleop =
+        new Trigger(() -> DriverStation.isTeleopEnabled() && controller.isConnected());
+    Trigger manual =
+        teleop.and(controller.leftBumper()).and(controller.rightBumper().negate());
+    Trigger characterize =
+        teleop.and(controller.rightBumper()).and(controller.leftBumper().negate());
+
+    manual.whileTrue(
+        arm.manual(
+            () ->
+                -MathUtil.applyDeadband(
+                    controller.getLeftY(), Constants.Operator.STICK_DEADBAND)));
+
+    // Exactly one face button must be held. Conflicting buttons stop the current test.
+    characterize
+        .and(() -> onlyFaceButton(Button.kY))
+        .whileTrue(arm.sysIdQuasistatic(Direction.kForward));
+    characterize
+        .and(() -> onlyFaceButton(Button.kA))
+        .whileTrue(arm.sysIdQuasistatic(Direction.kReverse));
+    characterize
+        .and(() -> onlyFaceButton(Button.kB))
+        .whileTrue(arm.sysIdDynamic(Direction.kForward));
+    characterize
+        .and(() -> onlyFaceButton(Button.kX))
+        .whileTrue(arm.sysIdDynamic(Direction.kReverse));
+  }
+
+  private boolean onlyFaceButton(Button selected) {
+    for (Button button : new Button[] {Button.kA, Button.kB, Button.kX, Button.kY}) {
+      if (controller.getHID().getRawButton(button.value) != (button == selected)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  public void stopArm() {
+    arm.stop();
+  }
+
+  @Override
+  public void close() {
+    arm.close();
+  }
+}

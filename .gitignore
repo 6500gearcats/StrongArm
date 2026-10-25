@@ -1,0 +1,19 @@
+# Build products and local IDE state
+.gradle/
+build/
+bin/
+.idea/
+*.iml
+.DS_Store
+.classpath
+.project
+.settings/
+*.wpilog
+logs/
+ctre_sim/
+*.hoot
+networktables.json
+networktables.json.bck
+simgui*.json
+graphify-out/
+.graphify_cache/
