@@ -4,13 +4,15 @@ package frc.robot;
 public final class Constants {
   public static final double LOOP_PERIOD_SECONDS = 0.020;
 
-  private Constants() {}
+  private Constants() {
+  }
 
   public static final class Operator {
     public static final int CONTROLLER_PORT = 0;
     public static final double STICK_DEADBAND = 0.10;
 
-    private Operator() {}
+    private Operator() {
+    }
   }
 
   public static final class ArmControl {
@@ -21,30 +23,38 @@ public final class Constants {
     public static final double SYSID_TIMEOUT_SECONDS = 4.0;
     public static final double MAX_FEEDBACK_AGE_SECONDS = 0.10;
 
-    private ArmControl() {}
+    private ArmControl() {
+    }
   }
 
   /**
-   * TODO: replace EVERY unknown setting using the actual mechanism before commissioning.
+   * TODO: replace EVERY unknown setting using the actual mechanism before
+   * commissioning.
    *
-   * <p>NaN and -1 deliberately mean "unknown". Simulation does not use these values. Positive
-   * voltage and positive CANcoder rotation must both raise the arm; zero angle is horizontal.
+   * <p>
+   * NaN and -1 deliberately mean "unknown". Simulation does not use these values.
+   * Positive
+   * voltage and positive CANcoder rotation must both raise the arm; zero angle is
+   * horizontal.
    */
   public static final class ArmHardware {
-    public static final boolean COMMISSIONED = false;
-    public static final int MOTOR_CAN_ID = -1;
-    public static final int CANCODER_CAN_ID = -1;
+    public static final boolean COMMISSIONED = true;
+    public static final int MOTOR_CAN_ID = 12;
+    public static final int CANCODER_CAN_ID = 13;
     public static final String CAN_BUS = "rio";
-    public static final double MOTOR_ROTATIONS_PER_ARM_ROTATION = Double.NaN;
+    public static final double MOTOR_ROTATIONS_PER_ARM_ROTATION = 1.0;
     public static final boolean MOTOR_CLOCKWISE_POSITIVE = false;
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
-    public static final double CANCODER_OFFSET_ROTATIONS = Double.NaN;
-    public static final double MIN_ANGLE_RADIANS = Double.NaN;
-    public static final double MAX_ANGLE_RADIANS = Double.NaN;
-    public static final double SUPPLY_CURRENT_LIMIT_AMPS = Double.NaN;
-    public static final double STATOR_CURRENT_LIMIT_AMPS = Double.NaN;
+    public static final double CANCODER_OFFSET_ROTATION = -0.276;
+    public static final double MIN_ANGLE_RADIANS = 0.0;
+    public static final double MAX_ANGLE_RADIANS = Math.PI * 2;
+    public static final double SUPPLY_CURRENT_LIMIT_AMPS = 1.0;
+    public static final double STATOR_CURRENT_LIMIT_AMPS = 1.0;
 
-    /** The initial shell supports bounded travel inside the CANcoder's signed half-turn range. */
+    /**
+     * The initial shell supports bounded travel inside the CANcoder's signed
+     * half-turn range.
+     */
     public static boolean hasValidSettings() {
       return validCanId(MOTOR_CAN_ID)
           && validCanId(CANCODER_CAN_ID)
@@ -70,10 +80,13 @@ public final class Constants {
       return Double.isFinite(value) && value > 0;
     }
 
-    private ArmHardware() {}
+    private ArmHardware() {
+    }
   }
 
-  /** An illustrative virtual arm, NOT measurements of the mechanical team's arm. */
+  /**
+   * An illustrative virtual arm, NOT measurements of the mechanical team's arm.
+   */
   public static final class ArmSimulation {
     public static final double GEAR_REDUCTION = 100.0;
     public static final double LENGTH_METERS = 0.60;
@@ -82,6 +95,7 @@ public final class Constants {
     public static final double MAX_ANGLE_RADIANS = Math.toRadians(90);
     public static final double INITIAL_ANGLE_RADIANS = 0.0;
 
-    private ArmSimulation() {}
+    private ArmSimulation() {
+    }
   }
 }

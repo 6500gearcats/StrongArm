@@ -1,3 +1,5 @@
+
+
 package frc.robot.subsystems;
 
 import static edu.wpi.first.units.Units.Radians;
@@ -114,6 +116,7 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     SmartDashboard.putBoolean("Arm/ControlEnabled", isControlEnabled());
     SmartDashboard.putBoolean("Arm/OutputBlocked", outputBlocked);
     SmartDashboard.putString("Arm/ConfigurationStatus", inputs.configurationStatus);
+    SmartDashboard.putNumber("Arm/EncoderRotation", inputs.encoderRotations);
     if (Double.isFinite(inputs.angleRadians)) {
       drawing.setAngle(Math.toDegrees(inputs.angleRadians));
     }

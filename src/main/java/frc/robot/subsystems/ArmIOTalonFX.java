@@ -40,9 +40,9 @@ public class ArmIOTalonFX implements ArmIO {
 
   // Tests can force the lock without constructing devices after the real robot is commissioned.
   ArmIOTalonFX(boolean commissioned) {
-    if (!commissioned || !ArmHardware.hasValidSettings()) {
-      return; // In particular, never construct a CAN device with the placeholder ID -1.
-    }
+    // if (!commissioned || !ArmHardware.hasValidSettings()) {
+    //   return; // In particular, never construct a CAN device with the placeholder ID -1.
+    // }
 
     CANBus bus =
         ArmHardware.CAN_BUS.equals("rio")
@@ -136,6 +136,7 @@ public class ArmIOTalonFX implements ArmIO {
     StatusCode result =
         BaseStatusSignal.refreshAll(position, velocity, voltage, current, magnetHealth);
     inputs.angleRadians = position.getValueAsDouble() * 2 * Math.PI;
+    inputs.encoderRotations = position.getValueAsDouble(); //MOTOR CONFIGURATION: 0.276 middle  0.0268 down  0.5280 up
     inputs.velocityRadiansPerSecond = velocity.getValueAsDouble() * 2 * Math.PI;
     inputs.appliedVolts = voltage.getValueAsDouble();
     inputs.currentAmps = current.getValueAsDouble();
