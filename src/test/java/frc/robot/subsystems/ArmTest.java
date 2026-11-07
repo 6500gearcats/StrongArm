@@ -54,6 +54,36 @@ class ArmTest extends RobotTestBase {
   }
 
   @Test
+  void sensorTelemetryUpdatesWhileDisabledAndUncommissioned() {
+    io.configured = false;
+    DriverStationSim.setEnabled(false);
+    io.angle = Math.toRadians(15);
+    io.velocity = Math.toRadians(5);
+    ticks(2);
+    assertEquals(15, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 1e-9);
+    assertEquals(
+        5, SmartDashboard.getNumber("Arm/VelocityDegreesPerSecond", Double.NaN), 1e-9);
+
+    io.angle = Math.toRadians(40);
+    io.velocity = 0;
+    ticks(2);
+    assertEquals(40, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 1e-9);
+    assertEquals(0, SmartDashboard.getNumber("Arm/VelocityDegreesPerSecond", Double.NaN), 1e-9);
+    assertTrue(SmartDashboard.getBoolean("Arm/Connected", false));
+    assertTrue(SmartDashboard.getBoolean("Arm/FeedbackValid", false));
+    assertEquals(io.age, SmartDashboard.getNumber("Arm/FeedbackAgeSeconds", Double.NaN));
+    assertFalse(SmartDashboard.getBoolean("Arm/Configured", true));
+    assertFalse(SmartDashboard.getBoolean("Arm/ControlEnabled", true));
+    assertEquals(0, io.output);
+
+    DriverStationSim.setEnabled(true);
+    DriverStationSim.notifyNewData();
+    CommandScheduler.getInstance().schedule(arm.manual(() -> 1));
+    ticks(4);
+    assertEquals(0, io.output, "Sensor telemetry must not unlock motor output in teleop");
+  }
+
+  @Test
   void unsetRealHardwareNeverConstructsInvalidCanDevices() {
     try (var hardware = new ArmIOTalonFX(false)) {
       var inputs = new ArmIO.Inputs();

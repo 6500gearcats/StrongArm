@@ -8,9 +8,12 @@ The project uses WPILib / GradleRIO **2026.2.1**, Java **17**, Gradle **8.11**, 
 **26.1.0**. The included wrapper downloads Gradle when necessary. Install the 2026 WPILib tools
 on each student's computer; no separate system Java installation is needed.
 
-**The initial checkout works in simulation. Real motor output is locked.** Unknown hardware
-settings are deliberately `-1` or `Double.NaN`, and `ArmHardware.COMMISSIONED` is `false`.
-The real IO class constructs no CAN devices until that flag and all settings are valid.
+**The initial checkout supports simulation and real CANcoder telemetry. Real motor output is
+locked.** The motor is CAN ID **12** and the pivot CANcoder is CAN ID **13** on the roboRIO's
+`rio` bus. The CANcoder starts with zero magnet offset and counterclockwise-positive direction;
+these must be calibrated before the angle represents horizontal zero and positive-up motion.
+Unknown motor settings remain `Double.NaN`, and `ArmHardware.COMMISSIONED` is `false`.
+The CANcoder reports movement independently; the Talon FX is only constructed after commissioning.
 
 ## Build and try it
 
@@ -42,6 +45,31 @@ In the simulation GUI:
 
 For a GUI-free startup check, use `./gradlew simulateJava -Pheadless` and stop with Ctrl+C.
 There is no autonomous motion, and the controller bindings only operate in enabled teleop.
+
+### Watch the real arm move by hand in AdvantageScope
+
+1. Build and deploy to the roboRIO with the robot connected. Leave `COMMISSIONED = false`
+   and keep the Driver Station **Disabled**. Power the CANcoder and support the arm as you move it.
+2. In AdvantageScope settings, set the robot address to `10.65.0.2` for team 6500, or use
+   **File -> Use USB roboRIO Address** when connected over USB.
+3. Choose **File -> Connect to Robot -> NetworkTables 4**. Expand `/SmartDashboard/Arm`
+   and drag `AngleDegrees` and `VelocityDegreesPerSecond` into a Line Graph or Table tab.
+   Drag `Mechanism` into a Mechanism tab for the arm drawing. See the
+   [AdvantageScope live-source guide](https://docs.advantagescope.org/overview/live-sources/).
+4. Move the arm by hand. Angle, velocity, and the drawing update even while disabled.
+   `ConfigurationStatus` should say **Sensor telemetry only: CANcoder ready; motor output
+   locked (not commissioned)**. `Configured` and `ControlEnabled` remain false; `Connected`
+   and `FeedbackValid` should be true with healthy, fresh CANcoder feedback. `FeedbackAgeSeconds`
+   shows the oldest sensor sample's age. Motor voltage/current display zero in this mode;
+   the Talon FX is not being read.
+5. If raising the arm decreases the angle, change `CANCODER_CLOCKWISE_POSITIVE` and redeploy.
+   A zero magnet offset only gives the sensor's uncalibrated angle. To make horizontal read
+   zero, calibrate with Tuner X and copy the offset into `CANCODER_OFFSET_ROTATIONS` before
+   redeploying. Code overwrites Tuner-only settings at startup.
+
+Motor gearing, current limits, and travel limits are not needed for this sensor check. Keep
+them unset until measured. If sensor setup fails, `ConfigurationStatus` names the failed step;
+check CANcoder ID 13, CAN wiring/bus, power, firmware, and magnet placement, then restart the code.
 
 ### If VS Code stays on “Importing projects”
 
@@ -117,7 +145,7 @@ by the motor reduction. The real IO converts Phoenix rotations to radians once.
 ## Commission the real mechanism
 
 Do this with a mentor after the arm is assembled and supported. Until then leave
-`ArmHardware.COMMISSIONED = false`.
+`ArmHardware.COMMISSIONED = false`; sensor telemetry is available with that flag false.
 
 1. Use **Phoenix Tuner X** to identify the motor and CANcoder, assign distinct CAN IDs, and
    install firmware compatible with Phoenix 26.1.0. Both devices must share the configured

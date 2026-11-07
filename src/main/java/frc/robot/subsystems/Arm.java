@@ -108,6 +108,7 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     SmartDashboard.putNumber("Arm/AppliedVolts", inputs.appliedVolts);
     SmartDashboard.putNumber("Arm/RequestedVolts", requestedVolts);
     SmartDashboard.putNumber("Arm/CurrentAmps", inputs.currentAmps);
+    SmartDashboard.putNumber("Arm/FeedbackAgeSeconds", inputs.feedbackAgeSeconds);
     SmartDashboard.putBoolean("Arm/Connected", inputs.connected);
     SmartDashboard.putBoolean("Arm/Configured", inputs.configured && validLimits());
     SmartDashboard.putBoolean("Arm/FeedbackValid", validFeedback());

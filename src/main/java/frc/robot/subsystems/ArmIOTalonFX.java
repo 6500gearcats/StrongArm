@@ -20,7 +20,7 @@ import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
 import frc.robot.Constants.ArmHardware;
 
-/** Real Kraken and 1:1 pivot CANcoder. Construction is inert until settings are commissioned. */
+/** Real Kraken and 1:1 pivot CANcoder. Sensor telemetry does not require motor commissioning. */
 public class ArmIOTalonFX implements ArmIO {
   private TalonFX motor;
   private CANcoder encoder;
@@ -30,27 +30,30 @@ public class ArmIOTalonFX implements ArmIO {
   private StatusSignal<Current> current;
   private StatusSignal<MagnetHealthValue> magnetHealth;
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(false);
+  private boolean sensorConfigured;
   private boolean configured;
   private boolean controlOK = true;
   private String status = "Hardware output locked: complete ArmHardware settings and commissioning";
 
   public ArmIOTalonFX() {
-    this(ArmHardware.COMMISSIONED);
+    this(true);
   }
 
-  // Tests can force the lock without constructing devices after the real robot is commissioned.
-  ArmIOTalonFX(boolean commissioned) {
-    if (!commissioned || !ArmHardware.hasValidSettings()) {
-      return; // In particular, never construct a CAN device with the placeholder ID -1.
+  // Tests can skip all CAN devices, including sensor-only telemetry.
+  ArmIOTalonFX(boolean initializeDevices) {
+    if (!initializeDevices) {
+      return;
+    }
+    if (!ArmHardware.hasValidSensorSettings()) {
+      status = "CANcoder settings invalid: check CAN ID, bus, and magnet offset";
+      return;
     }
 
     CANBus bus =
         ArmHardware.CAN_BUS.equals("rio")
             ? CANBus.roboRIO()
             : new CANBus(ArmHardware.CAN_BUS);
-    motor = new TalonFX(ArmHardware.MOTOR_CAN_ID, bus);
     encoder = new CANcoder(ArmHardware.CANCODER_CAN_ID, bus);
-    motor.stopMotor();
 
     CANcoderConfiguration encoderConfig = new CANcoderConfiguration();
     encoderConfig.MagnetSensor.SensorDirection =
@@ -74,6 +77,27 @@ public class ArmIOTalonFX implements ArmIO {
       return;
     }
 
+    position = encoder.getPosition();
+    velocity = encoder.getVelocity();
+    magnetHealth = encoder.getMagnetHealth();
+    sensorConfigured =
+        configurationSucceeded(
+            BaseStatusSignal.setUpdateFrequencyForAll(100, position, velocity, magnetHealth),
+            "CANcoder status signal frequencies");
+    if (!sensorConfigured) {
+      return;
+    }
+    if (!ArmHardware.COMMISSIONED) {
+      status = "Sensor telemetry only: CANcoder ready; motor output locked (not commissioned)";
+      return;
+    }
+    if (!ArmHardware.hasValidSettings()) {
+      status = "Sensor telemetry only: motor output locked (ArmHardware settings incomplete)";
+      return;
+    }
+
+    motor = new TalonFX(ArmHardware.MOTOR_CAN_ID, bus);
+    motor.stopMotor();
     TalonFXConfiguration motorConfig = new TalonFXConfiguration();
     motorConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
     motorConfig.MotorOutput.Inverted =
@@ -99,11 +123,8 @@ public class ArmIOTalonFX implements ArmIO {
       return;
     }
 
-    position = encoder.getPosition();
-    velocity = encoder.getVelocity();
     voltage = motor.getMotorVoltage();
     current = motor.getStatorCurrent();
-    magnetHealth = encoder.getMagnetHealth();
     configured =
         configurationSucceeded(
             BaseStatusSignal.setUpdateFrequencyForAll(
@@ -117,7 +138,9 @@ public class ArmIOTalonFX implements ArmIO {
   private boolean configurationSucceeded(StatusCode code, String action) {
     if (!code.isOK()) {
       status = action + " failed: " + code;
-      motor.stopMotor();
+      if (motor != null) {
+        motor.stopMotor();
+      }
       return false;
     }
     return true;
@@ -128,23 +151,32 @@ public class ArmIOTalonFX implements ArmIO {
     inputs.configured = configured;
     inputs.configurationStatus = status;
     inputs.connected = false;
+    inputs.appliedVolts = 0;
+    inputs.currentAmps = 0;
     inputs.feedbackAgeSeconds = Double.POSITIVE_INFINITY;
-    if (!configured) {
+    if (!sensorConfigured) {
       return;
     }
 
-    StatusCode result =
-        BaseStatusSignal.refreshAll(position, velocity, voltage, current, magnetHealth);
+    StatusCode result = BaseStatusSignal.refreshAll(position, velocity, magnetHealth);
     inputs.angleRadians = position.getValueAsDouble() * 2 * Math.PI;
     inputs.velocityRadiansPerSecond = velocity.getValueAsDouble() * 2 * Math.PI;
-    inputs.appliedVolts = voltage.getValueAsDouble();
-    inputs.currentAmps = current.getValueAsDouble();
     inputs.feedbackAgeSeconds =
         Math.max(
             Math.max(position.getTimestamp().getLatency(), velocity.getTimestamp().getLatency()),
-            Math.max(
-                Math.max(voltage.getTimestamp().getLatency(), current.getTimestamp().getLatency()),
-                magnetHealth.getTimestamp().getLatency()));
+            magnetHealth.getTimestamp().getLatency());
+    if (configured) {
+      StatusCode motorResult = BaseStatusSignal.refreshAll(voltage, current);
+      inputs.appliedVolts = voltage.getValueAsDouble();
+      inputs.currentAmps = current.getValueAsDouble();
+      inputs.feedbackAgeSeconds =
+          Math.max(
+              inputs.feedbackAgeSeconds,
+              Math.max(voltage.getTimestamp().getLatency(), current.getTimestamp().getLatency()));
+      if (!motorResult.isOK()) {
+        result = motorResult;
+      }
+    }
     inputs.connected =
         result.isOK() && controlOK && magnetHealth.getValue() == MagnetHealthValue.Magnet_Green;
   }
