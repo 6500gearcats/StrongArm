@@ -45,7 +45,7 @@ public final class Constants {
     public static final double MOTOR_ROTATIONS_PER_ARM_ROTATION = 1.0;
     public static final boolean MOTOR_CLOCKWISE_POSITIVE = false;
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
-    public static final double CANCODER_OFFSET_ROTATION = -0.276;
+    public static final double CANCODER_OFFSET_ROTATIONS = -0.276;
     public static final double MIN_ANGLE_RADIANS = 0.0;
     public static final double MAX_ANGLE_RADIANS = Math.PI * 2;
     public static final double SUPPLY_CURRENT_LIMIT_AMPS = 1.0;
