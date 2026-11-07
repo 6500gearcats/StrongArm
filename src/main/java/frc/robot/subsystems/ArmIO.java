@@ -4,6 +4,7 @@ package frc.robot.subsystems;
 public interface ArmIO extends AutoCloseable {
   class Inputs {
     public double angleRadians;
+    public double encoderRotations;
     public double velocityRadiansPerSecond;
     public double appliedVolts;
     public double currentAmps;
