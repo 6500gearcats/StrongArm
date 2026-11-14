@@ -66,7 +66,8 @@ and wait for **Java: Ready** before running **WPILib: Simulate Robot Code**.
 | --- | --- |
 | Left bumper + left stick Y | Manual jog; stick up raises the arm, capped at 2 V |
 | Right bumper + Y | SysId quasistatic forward: gradually increasing positive voltage |
-| Right bumper + A | SysId quasistatic reverse: gradually increasing negative voltage |
+| Right bumper + A | SysId quasist
+atic reverse: gradually increasing negative voltage |
 | Right bumper + B | SysId dynamic forward: positive voltage step |
 | Right bumper + X | SysId dynamic reverse: negative voltage step |
 | Release the bumper or test button | Command zero output |

@@ -20,7 +20,10 @@ import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
 import frc.robot.Constants.ArmHardware;
 
-/** Real Kraken and 1:1 pivot CANcoder. Construction is inert until settings are commissioned. */
+/**
+ * Real Kraken and 1:1 pivot CANcoder. Construction is inert until settings are
+ * commissioned.
+ */
 public class ArmIOTalonFX implements ArmIO {
   private TalonFX motor;
   private CANcoder encoder;
@@ -38,33 +41,34 @@ public class ArmIOTalonFX implements ArmIO {
     this(ArmHardware.COMMISSIONED);
   }
 
-  // Tests can force the lock without constructing devices after the real robot is commissioned.
+  // Tests can force the lock without constructing devices after the real robot is
+  // commissioned.
   ArmIOTalonFX(boolean commissioned) {
     // if (!commissioned || !ArmHardware.hasValidSettings()) {
-    //   return; // In particular, never construct a CAN device with the placeholder ID -1.
+    // return; // In particular, never construct a CAN device with the placeholder
+    // ID -1.
     // }
 
-    CANBus bus =
-        ArmHardware.CAN_BUS.equals("rio")
-            ? CANBus.roboRIO()
-            : new CANBus(ArmHardware.CAN_BUS);
+    CANBus bus = ArmHardware.CAN_BUS.equals("rio")
+        ? CANBus.roboRIO()
+        : new CANBus(ArmHardware.CAN_BUS);
     motor = new TalonFX(ArmHardware.MOTOR_CAN_ID, bus);
     encoder = new CANcoder(ArmHardware.CANCODER_CAN_ID, bus);
     motor.stopMotor();
 
     CANcoderConfiguration encoderConfig = new CANcoderConfiguration();
-    encoderConfig.MagnetSensor.SensorDirection =
-        ArmHardware.CANCODER_CLOCKWISE_POSITIVE
-            ? SensorDirectionValue.Clockwise_Positive
-            : SensorDirectionValue.CounterClockwise_Positive;
-    encoderConfig.MagnetSensor.MagnetOffset = ArmHardware.CANCODER_OFFSET_ROTATIONS;
+    encoderConfig.MagnetSensor.SensorDirection = ArmHardware.CANCODER_CLOCKWISE_POSITIVE
+        ? SensorDirectionValue.Clockwise_Positive
+        : SensorDirectionValue.CounterClockwise_Positive;
+    encoderConfig.MagnetSensor.MagnetOffset = ArmHardware.CANCODER_OFFSET_ROTATION;
     encoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint = 0.5;
     StatusCode result = encoder.getConfigurator().apply(encoderConfig);
     if (!configurationSucceeded(result, "CANcoder configuration")) {
       return;
     }
 
-    // Start continuous position at the calibrated absolute angle, never at an arbitrary zero.
+    // Start continuous position at the calibrated absolute angle, never at an
+    // arbitrary zero.
     var absolute = encoder.getAbsolutePosition().waitForUpdate(0.25);
     if (!configurationSucceeded(absolute.getStatus(), "CANcoder absolute position")) {
       return;
@@ -76,10 +80,9 @@ public class ArmIOTalonFX implements ArmIO {
 
     TalonFXConfiguration motorConfig = new TalonFXConfiguration();
     motorConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
-    motorConfig.MotorOutput.Inverted =
-        ArmHardware.MOTOR_CLOCKWISE_POSITIVE
-            ? InvertedValue.Clockwise_Positive
-            : InvertedValue.CounterClockwise_Positive;
+    motorConfig.MotorOutput.Inverted = ArmHardware.MOTOR_CLOCKWISE_POSITIVE
+        ? InvertedValue.Clockwise_Positive
+        : InvertedValue.CounterClockwise_Positive;
     motorConfig.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.RemoteCANcoder;
     motorConfig.Feedback.FeedbackRemoteSensorID = ArmHardware.CANCODER_CAN_ID;
     motorConfig.Feedback.SensorToMechanismRatio = 1.0;
@@ -90,10 +93,8 @@ public class ArmIOTalonFX implements ArmIO {
     motorConfig.CurrentLimits.StatorCurrentLimit = ArmHardware.STATOR_CURRENT_LIMIT_AMPS;
     motorConfig.SoftwareLimitSwitch.ReverseSoftLimitEnable = true;
     motorConfig.SoftwareLimitSwitch.ForwardSoftLimitEnable = true;
-    motorConfig.SoftwareLimitSwitch.ReverseSoftLimitThreshold =
-        ArmHardware.MIN_ANGLE_RADIANS / (2 * Math.PI);
-    motorConfig.SoftwareLimitSwitch.ForwardSoftLimitThreshold =
-        ArmHardware.MAX_ANGLE_RADIANS / (2 * Math.PI);
+    motorConfig.SoftwareLimitSwitch.ReverseSoftLimitThreshold = ArmHardware.MIN_ANGLE_RADIANS / (2 * Math.PI);
+    motorConfig.SoftwareLimitSwitch.ForwardSoftLimitThreshold = ArmHardware.MAX_ANGLE_RADIANS / (2 * Math.PI);
     if (!configurationSucceeded(
         motor.getConfigurator().apply(motorConfig), "Talon FX configuration")) {
       return;
@@ -104,11 +105,10 @@ public class ArmIOTalonFX implements ArmIO {
     voltage = motor.getMotorVoltage();
     current = motor.getStatorCurrent();
     magnetHealth = encoder.getMagnetHealth();
-    configured =
-        configurationSucceeded(
-            BaseStatusSignal.setUpdateFrequencyForAll(
-                100, position, velocity, voltage, current, magnetHealth),
-            "Status signal frequencies");
+    configured = configurationSucceeded(
+        BaseStatusSignal.setUpdateFrequencyForAll(
+            100, position, velocity, voltage, current, magnetHealth),
+        "Status signal frequencies");
     if (configured) {
       status = "Hardware configured: Kraken + pivot CANcoder";
     }
@@ -133,21 +133,18 @@ public class ArmIOTalonFX implements ArmIO {
       return;
     }
 
-    StatusCode result =
-        BaseStatusSignal.refreshAll(position, velocity, voltage, current, magnetHealth);
+    StatusCode result = BaseStatusSignal.refreshAll(position, velocity, voltage, current, magnetHealth);
     inputs.angleRadians = position.getValueAsDouble() * 2 * Math.PI;
-    inputs.encoderRotations = position.getValueAsDouble(); //MOTOR CONFIGURATION: 0.276 middle  0.0268 down  0.5280 up
+    inputs.encoderRotations = position.getValueAsDouble(); // MOTOR CONFIGURATION: 0.276 middle 0.0268 down 0.5280 up
     inputs.velocityRadiansPerSecond = velocity.getValueAsDouble() * 2 * Math.PI;
     inputs.appliedVolts = voltage.getValueAsDouble();
     inputs.currentAmps = current.getValueAsDouble();
-    inputs.feedbackAgeSeconds =
+    inputs.feedbackAgeSeconds = Math.max(
+        Math.max(position.getTimestamp().getLatency(), velocity.getTimestamp().getLatency()),
         Math.max(
-            Math.max(position.getTimestamp().getLatency(), velocity.getTimestamp().getLatency()),
-            Math.max(
-                Math.max(voltage.getTimestamp().getLatency(), current.getTimestamp().getLatency()),
-                magnetHealth.getTimestamp().getLatency()));
-    inputs.connected =
-        result.isOK() && controlOK && magnetHealth.getValue() == MagnetHealthValue.Magnet_Green;
+            Math.max(voltage.getTimestamp().getLatency(), current.getTimestamp().getLatency()),
+            magnetHealth.getTimestamp().getLatency()));
+    inputs.connected = result.isOK() && controlOK && magnetHealth.getValue() == MagnetHealthValue.Magnet_Green;
   }
 
   @Override

@@ -16,11 +16,11 @@ public final class Constants {
   }
 
   public static final class ArmControl {
-    public static final double MANUAL_MAX_VOLTS = 2.0;
-    public static final double MAX_OUTPUT_VOLTS = 4.0;
-    public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.25;
-    public static final double SYSID_STEP_VOLTS = 2.0;
-    public static final double SYSID_TIMEOUT_SECONDS = 4.0;
+    public static final double MANUAL_MAX_VOLTS = 4.0;
+    public static final double MAX_OUTPUT_VOLTS = 12.0;
+    public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.35;
+    public static final double SYSID_STEP_VOLTS = 1.1;
+    public static final double SYSID_TIMEOUT_SECONDS = 5.0;
     public static final double MAX_FEEDBACK_AGE_SECONDS = 0.10;
 
     private ArmControl() {
@@ -43,13 +43,13 @@ public final class Constants {
     public static final int CANCODER_CAN_ID = 13;
     public static final String CAN_BUS = "rio";
     public static final double MOTOR_ROTATIONS_PER_ARM_ROTATION = 1.0;
-    public static final boolean MOTOR_CLOCKWISE_POSITIVE = false;
+    public static final boolean MOTOR_CLOCKWISE_POSITIVE = true;
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
     public static final double CANCODER_OFFSET_ROTATION = -0.276;
     public static final double MIN_ANGLE_RADIANS = 0.0;
     public static final double MAX_ANGLE_RADIANS = Math.PI * 2;
-    public static final double SUPPLY_CURRENT_LIMIT_AMPS = 1.0;
-    public static final double STATOR_CURRENT_LIMIT_AMPS = 1.0;
+    public static final double SUPPLY_CURRENT_LIMIT_AMPS = 50.0;
+    public static final double STATOR_CURRENT_LIMIT_AMPS = 50.0;
 
     /**
      * The initial shell supports bounded travel inside the CANcoder's signed
@@ -61,8 +61,8 @@ public final class Constants {
           && MOTOR_CAN_ID != CANCODER_CAN_ID
           && !CAN_BUS.isBlank()
           && positiveFinite(MOTOR_ROTATIONS_PER_ARM_ROTATION)
-          && Double.isFinite(CANCODER_OFFSET_ROTATIONS)
-          && Math.abs(CANCODER_OFFSET_ROTATIONS) <= 1.0
+          && Double.isFinite(CANCODER_OFFSET_ROTATION)
+          && Math.abs(CANCODER_OFFSET_ROTATION) <= 1.0
           && Double.isFinite(MIN_ANGLE_RADIANS)
           && Double.isFinite(MAX_ANGLE_RADIANS)
           && MIN_ANGLE_RADIANS > -Math.PI
