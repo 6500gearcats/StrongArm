@@ -1,11 +1,14 @@
 package frc.robot.subsystems;
 
 import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.system.plant.DCMotor;
+import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.simulation.SingleJointedArmSim;
 import frc.robot.Constants;
+import frc.robot.Constants.ArmControl;
 import frc.robot.Constants.ArmSimulation;
 
 /** A gravity-enabled teaching model with no CAN hardware dependency. */
@@ -22,6 +25,13 @@ public class ArmIOSim implements ArmIO {
           true,
           ArmSimulation.INITIAL_ANGLE_RADIANS);
   private double requestedVolts;
+  private final PIDController positionController = new PIDController(
+      ArmSimulation.POSITION_KP, ArmSimulation.POSITION_KI, 0, Constants.LOOP_PERIOD_SECONDS);
+  private final TrapezoidProfile positionProfile = new TrapezoidProfile(
+      new TrapezoidProfile.Constraints(
+          ArmControl.POSITION_MAX_VELOCITY_RADIANS_PER_SECOND,
+          ArmControl.POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED));
+  private TrapezoidProfile.State positionSetpoint;
 
   @Override
   public void updateInputs(Inputs inputs) {
@@ -34,6 +44,10 @@ public class ArmIOSim implements ArmIO {
     model.update(Constants.LOOP_PERIOD_SECONDS);
     inputs.angleRadians = model.getAngleRads();
     inputs.velocityRadiansPerSecond = model.getVelocityRadPerSec();
+    inputs.positionSetpointRadians =
+        positionSetpoint == null ? Double.NaN : positionSetpoint.position;
+    inputs.positionSetpointVelocityRadiansPerSecond =
+        positionSetpoint == null ? Double.NaN : positionSetpoint.velocity;
     inputs.appliedVolts = appliedVolts;
     inputs.currentAmps = Math.abs(model.getCurrentDrawAmps());
     inputs.feedbackAgeSeconds = 0;
@@ -44,6 +58,28 @@ public class ArmIOSim implements ArmIO {
 
   @Override
   public void setVoltage(double volts) {
+    if (positionSetpoint != null) {
+      positionController.reset();
+      positionSetpoint = null;
+    }
     requestedVolts = volts;
+  }
+
+  @Override
+  public boolean setPosition(double angleRadians) {
+    double measuredAngle = model.getAngleRads();
+    if (positionSetpoint == null) {
+      positionSetpoint = new TrapezoidProfile.State(measuredAngle, 0);
+    }
+    positionSetpoint = positionProfile.calculate(Constants.LOOP_PERIOD_SECONDS, positionSetpoint,
+        new TrapezoidProfile.State(angleRadians, 0));
+    double volts = positionController.calculate(measuredAngle, positionSetpoint.position);
+    if ((volts > 0 && measuredAngle >= ArmSimulation.MAX_ANGLE_RADIANS)
+        || (volts < 0 && measuredAngle <= ArmSimulation.MIN_ANGLE_RADIANS)) {
+      positionController.reset();
+      volts = 0;
+    }
+    requestedVolts = MathUtil.clamp(volts, -ArmControl.MAX_OUTPUT_VOLTS, ArmControl.MAX_OUTPUT_VOLTS);
+    return true;
   }
 }

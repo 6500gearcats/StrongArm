@@ -1,6 +1,7 @@
 package frc.robot.subsystems;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -12,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 class ArmSimulationTest extends RobotTestBase {
   @Test
-  void positionHoldMovesToTargetAndResistsGravityAfterRelease() {
+  void positionMoveReachesTargetAndStopsDriving() {
     var up = new AtomicBoolean(true);
     try (Arm arm = new Arm(new ArmIOSim(),
         ArmSimulation.MIN_ANGLE_RADIANS, ArmSimulation.MAX_ANGLE_RADIANS)) {
@@ -20,8 +21,12 @@ class ArmSimulationTest extends RobotTestBase {
       ticks(3);
       up.set(false);
       double target = SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN);
-      ticks(250);
-      assertEquals(target, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 0.5);
+      for (int i = 0; i < 250 && SmartDashboard.getBoolean("Arm/PositionMoveActive", true); i++) {
+        ticks(1);
+      }
+      assertFalse(SmartDashboard.getBoolean("Arm/PositionMoveActive", true));
+      assertEquals(target, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 1.2);
+      assertEquals(0.0, SmartDashboard.getNumber("Arm/RequestedVolts", Double.NaN));
     }
   }
 

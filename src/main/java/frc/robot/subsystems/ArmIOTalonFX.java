@@ -1,15 +1,19 @@
 package frc.robot.subsystems;
 
+import static edu.wpi.first.units.Units.Radians;
+
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.FeedbackSensorSourceValue;
+import com.ctre.phoenix6.signals.GravityTypeValue;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MagnetHealthValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
@@ -18,6 +22,7 @@ import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Voltage;
+import frc.robot.Constants.ArmControl;
 import frc.robot.Constants.ArmHardware;
 
 /**
@@ -25,6 +30,7 @@ import frc.robot.Constants.ArmHardware;
  * commissioned.
  */
 public class ArmIOTalonFX implements ArmIO {
+  private static final double RADIANS_PER_ROTATION = 2 * Math.PI;
   private TalonFX motor;
   private CANcoder encoder;
   private StatusSignal<Angle> position;
@@ -32,9 +38,14 @@ public class ArmIOTalonFX implements ArmIO {
   private StatusSignal<Voltage> voltage;
   private StatusSignal<Current> current;
   private StatusSignal<MagnetHealthValue> magnetHealth;
+  private StatusSignal<Double> positionReference;
+  private StatusSignal<Double> velocityReference;
   private final VoltageOut voltageRequest = new VoltageOut(0).withEnableFOC(false);
+  private final MotionMagicVoltage positionRequest =
+      new MotionMagicVoltage(0).withEnableFOC(false).withSlot(0).withUpdateFreqHz(0);
   private boolean configured;
   private boolean controlOK = true;
+  private boolean positionControlActive;
   private String status = "Hardware output locked: complete ArmHardware settings and commissioning";
 
   public ArmIOTalonFX() {
@@ -76,6 +87,8 @@ public class ArmIOTalonFX implements ArmIO {
     }
 
     TalonFXConfiguration motorConfig = new TalonFXConfiguration();
+    motorConfig.Voltage.PeakForwardVoltage = ArmControl.MAX_OUTPUT_VOLTS;
+    motorConfig.Voltage.PeakReverseVoltage = -ArmControl.MAX_OUTPUT_VOLTS;
     motorConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
     motorConfig.MotorOutput.Inverted = ArmHardware.MOTOR_CLOCKWISE_POSITIVE
         ? InvertedValue.Clockwise_Positive
@@ -84,6 +97,19 @@ public class ArmIOTalonFX implements ArmIO {
     motorConfig.Feedback.FeedbackRemoteSensorID = ArmHardware.CANCODER_CAN_ID;
     motorConfig.Feedback.SensorToMechanismRatio = 1.0;
     motorConfig.Feedback.RotorToSensorRatio = ArmHardware.MOTOR_ROTATIONS_PER_ARM_ROTATION;
+    // SysId fit radians, but Phoenix's position loop uses mechanism rotations.
+    motorConfig.Slot0.kP = ArmControl.POSITION_KP * RADIANS_PER_ROTATION;
+    motorConfig.Slot0.kD = ArmControl.POSITION_KD * RADIANS_PER_ROTATION;
+    motorConfig.Slot0.kS = ArmControl.POSITION_KS;
+    motorConfig.Slot0.kV = ArmControl.POSITION_KV * RADIANS_PER_ROTATION;
+    motorConfig.Slot0.kA = ArmControl.POSITION_KA * RADIANS_PER_ROTATION;
+    motorConfig.Slot0.kG = ArmControl.POSITION_KG;
+    motorConfig.Slot0.GravityType = GravityTypeValue.Arm_Cosine;
+    motorConfig.Slot0.withGravityArmPositionOffset(Radians.of(ArmControl.GRAVITY_ANGLE_OFFSET_RADIANS));
+    motorConfig.MotionMagic.MotionMagicCruiseVelocity =
+        ArmControl.POSITION_MAX_VELOCITY_RADIANS_PER_SECOND / RADIANS_PER_ROTATION;
+    motorConfig.MotionMagic.MotionMagicAcceleration =
+        ArmControl.POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED / RADIANS_PER_ROTATION;
     motorConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
     motorConfig.CurrentLimits.SupplyCurrentLimit = ArmHardware.SUPPLY_CURRENT_LIMIT_AMPS;
     motorConfig.CurrentLimits.StatorCurrentLimitEnable = true;
@@ -102,9 +128,12 @@ public class ArmIOTalonFX implements ArmIO {
     voltage = motor.getMotorVoltage();
     current = motor.getStatorCurrent();
     magnetHealth = encoder.getMagnetHealth();
+    positionReference = motor.getClosedLoopReference();
+    velocityReference = motor.getClosedLoopReferenceSlope();
     configured = configurationSucceeded(
         BaseStatusSignal.setUpdateFrequencyForAll(
-            100, position, velocity, voltage, current, magnetHealth),
+            100, position, velocity, voltage, current, magnetHealth,
+            positionReference, velocityReference),
         "Status signal frequencies");
     if (configured) {
       status = "Hardware configured: Kraken + pivot CANcoder";
@@ -126,6 +155,8 @@ public class ArmIOTalonFX implements ArmIO {
     inputs.configurationStatus = status;
     inputs.connected = false;
     inputs.feedbackAgeSeconds = Double.POSITIVE_INFINITY;
+    inputs.positionSetpointRadians = Double.NaN;
+    inputs.positionSetpointVelocityRadiansPerSecond = Double.NaN;
     if (!configured) {
       return;
     }
@@ -142,10 +173,22 @@ public class ArmIOTalonFX implements ArmIO {
             Math.max(voltage.getTimestamp().getLatency(), current.getTimestamp().getLatency()),
             magnetHealth.getTimestamp().getLatency()));
     inputs.connected = result.isOK() && controlOK && magnetHealth.getValue() == MagnetHealthValue.Magnet_Green;
+    if (positionControlActive) {
+      boolean freshReference = BaseStatusSignal.refreshAll(positionReference, velocityReference).isOK()
+          && positionReference.getTimestamp().getLatency() <= ArmControl.MAX_FEEDBACK_AGE_SECONDS
+          && velocityReference.getTimestamp().getLatency() <= ArmControl.MAX_FEEDBACK_AGE_SECONDS;
+      inputs.connected &= freshReference;
+      if (freshReference) {
+        inputs.positionSetpointRadians = positionReference.getValueAsDouble() * RADIANS_PER_ROTATION;
+        inputs.positionSetpointVelocityRadiansPerSecond =
+            velocityReference.getValueAsDouble() * RADIANS_PER_ROTATION;
+      }
+    }
   }
 
   @Override
   public void setVoltage(double volts) {
+    positionControlActive = false;
     if (motor == null) {
       return;
     }
@@ -157,6 +200,19 @@ public class ArmIOTalonFX implements ArmIO {
     } else {
       motor.stopMotor();
     }
+  }
+
+  @Override
+  public boolean setPosition(double angleRadians) {
+    if (!configured || !controlOK) {
+      return false;
+    }
+    controlOK = motor.setControl(positionRequest.withPosition(Radians.of(angleRadians))).isOK();
+    positionControlActive = controlOK;
+    if (!controlOK) {
+      motor.stopMotor();
+    }
+    return controlOK;
   }
 
   @Override

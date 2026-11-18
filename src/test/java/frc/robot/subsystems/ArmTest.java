@@ -13,6 +13,7 @@ import frc.robot.Constants;
 import frc.robot.Constants.ArmControl;
 import frc.robot.Constants.ArmHardware;
 import frc.robot.RobotTestBase;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,22 +61,53 @@ class ArmTest extends RobotTestBase {
     CommandScheduler.getInstance().schedule(hold);
     ticks(4);
     assertTrue(hold.isScheduled());
-    assertTrue(io.output > 0);
+    assertEquals(Math.toRadians(100), io.positionTarget, 1e-9);
     assertEquals(100, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
     io.angle = Math.toRadians(100);
     ticks(1);
-    assertTrue(io.output <= 0, "At the upper limit, the arm may only drive inward");
+    assertEquals(0.0, io.output);
+    assertTrue(Double.isNaN(io.positionTarget));
   }
 
   @Test
-  void positionHoldAppliesGravityVoltageAtTheSettledTarget() {
+  void positionMoveStopsOnceSettledAndWaitsForAnotherTap() {
+    var up = new AtomicBoolean(true);
     io.angle = Math.toRadians(15);
     ticks(1);
-    CommandScheduler.getInstance().schedule(arm.manual(() -> 0, () -> true, () -> false));
+    CommandScheduler.getInstance().schedule(arm.manual(() -> 0, up::get, () -> false));
     ticks(35);
     io.angle = Math.toRadians(20);
+    io.velocity = Math.toRadians(10);
     ticks(2);
-    assertEquals(0.70137, io.output, 1e-5);
+    assertEquals(Math.toRadians(20), io.positionTarget, 1e-9);
+
+    io.velocity = 0;
+    ticks(2);
+    assertEquals(0.0, io.output);
+    assertTrue(Double.isNaN(io.positionTarget));
+    assertFalse(SmartDashboard.getBoolean("Arm/PositionMoveActive", true));
+
+    io.angle = Math.toRadians(18);
+    ticks(5);
+    assertEquals(0.0, io.output);
+    assertTrue(Double.isNaN(io.positionTarget));
+
+    up.set(false);
+    ticks(1);
+    up.set(true);
+    ticks(2);
+    assertEquals(25, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
+    assertEquals(Math.toRadians(25), io.positionTarget, 1e-9);
+  }
+
+  @Test
+  void rejectedPositionRequestStopsAndClearsTheTarget() {
+    io.acceptsPosition = false;
+    CommandScheduler.getInstance().schedule(arm.manual(() -> 0, () -> true, () -> false));
+    ticks(3);
+    assertTrue(SmartDashboard.getBoolean("Arm/OutputBlocked", false));
+    assertTrue(Double.isNaN(SmartDashboard.getNumber("Arm/TargetDegrees", 0)));
+    assertEquals(0.0, io.output);
   }
 
   @Test

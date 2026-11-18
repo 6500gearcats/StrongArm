@@ -63,45 +63,49 @@ class RobotContainerTest extends RobotTestBase {
   }
 
   @Test
-  void manualButtonsNudgeOncePerPressAndHoldUntilDeadmanRelease() {
+  void manualButtonsNudgeOncePerPressAndCancelOnDeadmanRelease() {
     io.angle = Math.toRadians(20);
     controllerSim.setLeftBumperButton(true);
     controllerSim.setYButton(true);
     ticks(10);
     assertEquals(25, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
-    assertTrue(io.output > 0);
+    assertEquals(Math.toRadians(25), io.positionTarget, 1e-9);
 
     controllerSim.setYButton(false);
-    io.angle = Math.toRadians(24);
+    io.angle = Math.toRadians(23);
     ticks(3);
     assertEquals(25, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
-    assertTrue(io.output > 0);
+    assertEquals(Math.toRadians(25), io.positionTarget, 1e-9);
 
     controllerSim.setAButton(true);
     ticks(50);
     assertEquals(20, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
     assertEquals(20, SmartDashboard.getNumber("Arm/PositionSetpointDegrees", Double.NaN), 1e-9);
+    assertEquals(Math.toRadians(20), io.positionTarget, 1e-9);
 
     controllerSim.setAButton(false);
     controllerSim.setLeftBumperButton(false);
     ticks(2);
     assertEquals(0.0, io.output);
+    assertTrue(Double.isNaN(io.positionTarget));
     assertTrue(Double.isNaN(SmartDashboard.getNumber("Arm/TargetDegrees", 0)));
   }
 
   @Test
-  void positionHoldDropsTargetOnFeedbackLoss() {
+  void positionMoveDropsTargetOnFeedbackLoss() {
     controllerSim.setLeftBumperButton(true);
     controllerSim.setYButton(true);
     ticks(3);
-    assertTrue(io.output > 0);
+    assertEquals(Math.toRadians(5), io.positionTarget, 1e-9);
 
     io.age = ArmControl.MAX_FEEDBACK_AGE_SECONDS + 0.01;
     ticks(2);
     assertEquals(0.0, io.output);
+    assertTrue(Double.isNaN(io.positionTarget));
     io.age = 0;
     ticks(3);
     assertEquals(0.0, io.output);
+    assertTrue(Double.isNaN(io.positionTarget));
     assertTrue(Double.isNaN(SmartDashboard.getNumber("Arm/TargetDegrees", 0)));
   }
 

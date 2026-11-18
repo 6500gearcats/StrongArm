@@ -74,25 +74,27 @@ atic reverse: gradually increasing negative voltage |
 | Right bumper + X | SysId dynamic reverse: negative voltage step |
 | Release the bumper or a SysId test button | Command zero output |
 
-Keep holding left bumper after a tap to hold the target. Successive taps adjust the
-target within the travel limits. Moving the stick takes over and clears the target.
-`Arm/TargetDegrees` shows the final target, and `Arm/PositionSetpointDegrees`
-shows the angle the motion profile is asking the controller to follow. The real
-arm uses SysId feedforward and PD feedback, with a 2 V output cap in position mode.
-The configured travel range is 0° through 100°. The fitted angle offset is used
-for gravity compensation. Encoder readings and travel limits use their original
-angle reference.
+Keep holding left bumper during the move. Once the motion profile finishes and the
+arm is within 1° of the target and moving at 5°/s or less, motor output stops and
+the brake takes over. The motor waits for another tap, even if the arm moves off the
+target. Successive taps adjust the target within the travel limits. Moving the stick
+takes over and clears the target.
+`Arm/TargetDegrees` shows the final target, `Arm/PositionSetpointDegrees` shows
+the profiled angle, and `Arm/PositionMoveActive` shows whether the move is active.
+On the real arm, the roboRIO sends the final angle to the Talon FX. Its Motion Magic
+controller profiles the move and uses the pivot CANcoder for PD feedback with SysId
+feedforward. The shared voltage limit applies, and the configured travel range is
+0° through 100°. The fitted angle offset applies to gravity compensation. Compare
+`Arm/AppliedVolts` with the angle and setpoint during a nudge.
 
 Both bumpers together or multiple SysId face buttons stop the motion. Controller
 disconnection also cancels the bound command. Each SysId run ends on release, a travel limit,
 a feedback/configuration fault, leaving teleop, or timeout. After a run ends, release the
 controls before starting another run.
 
-Initial SysId settings are **0.25 V/s**, **2 V step**, and **4 seconds maximum**; manual control
-has a **0.10 stick deadband**. These values are adjustable in `Constants.ArmControl`. A shared
-4 V output cap also applies. These are starting settings, not characterized values for the
-real arm. Increase them only as appropriate after commissioning; a test may not move the arm
-enough to collect useful data at the initial voltages.
+SysId uses a **0.35 V/s** ramp, a **1.1 V** step, and a **5-second** timeout.
+Joystick jog uses a **0.10 stick deadband** and a **4 V** maximum. All voltage
+requests also share the **12 V** limit in `Constants.ArmControl`.
 
 **Zero voltage and brake mode do not actively hold an arm against gravity.** Support the
 mechanism when enabling, disabling, releasing the bumper, or positioning it for a test.

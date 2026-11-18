@@ -8,9 +8,6 @@ import static edu.wpi.first.units.Units.Seconds;
 import static edu.wpi.first.units.Units.Volts;
 
 import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.ArmFeedforward;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.units.measure.MutVoltage;
 import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.Alert.AlertType;
@@ -25,7 +22,6 @@ import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
-import frc.robot.Constants;
 import frc.robot.Constants.ArmControl;
 import frc.robot.Constants.ArmHardware;
 import frc.robot.Constants.ArmSimulation;
@@ -44,12 +40,6 @@ public class Arm extends SubsystemBase implements AutoCloseable {
   private final SysIdRoutine sysId;
   private final SysIdRoutineLog.MotorLog sysIdMotorLog;
   private final MutVoltage loggedVoltage = Volts.mutable(0);
-  private final PIDController positionController;
-  private final ArmFeedforward positionFeedforward;
-  private final TrapezoidProfile positionProfile = new TrapezoidProfile(
-      new TrapezoidProfile.Constraints(
-          ArmControl.POSITION_MAX_VELOCITY_RADIANS_PER_SECOND,
-          ArmControl.POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED));
   private final Alert configurationAlert = new Alert("Arm is unconfigured; real output is locked.", AlertType.kWarning);
   private final Alert feedbackAlert = new Alert(
       "Arm feedback is invalid, disconnected, or stale; output stopped.", AlertType.kError);
@@ -60,7 +50,7 @@ public class Arm extends SubsystemBase implements AutoCloseable {
   private double requestedVolts;
   private boolean outputBlocked;
   private double targetAngleRadians = Double.NaN;
-  private TrapezoidProfile.State positionSetpoint = new TrapezoidProfile.State();
+  private boolean positionMoveActive;
   private boolean upWasPressed;
   private boolean downWasPressed;
 
@@ -79,20 +69,6 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     this.io = io;
     this.minAngleRadians = minAngleRadians;
     this.maxAngleRadians = maxAngleRadians;
-    if (io instanceof ArmIOSim) {
-      // The illustrative physics model has different dynamics from the characterized arm.
-      positionController = new PIDController(
-          ArmSimulation.POSITION_KP, ArmSimulation.POSITION_KI, 0, Constants.LOOP_PERIOD_SECONDS);
-      positionController.setIntegratorRange(
-          -ArmControl.POSITION_HOLD_MAX_VOLTS, ArmControl.POSITION_HOLD_MAX_VOLTS);
-      positionFeedforward = null;
-    } else {
-      positionController = new PIDController(
-          ArmControl.POSITION_KP, 0, ArmControl.POSITION_KD, Constants.LOOP_PERIOD_SECONDS);
-      positionFeedforward = new ArmFeedforward(
-          ArmControl.POSITION_KS, ArmControl.POSITION_KG, ArmControl.POSITION_KV,
-          ArmControl.POSITION_KA, Constants.LOOP_PERIOD_SECONDS);
-    }
     sysId = new SysIdRoutine(
         new SysIdRoutine.Config(
             Volts.of(ArmControl.SYSID_RAMP_VOLTS_PER_SECOND).per(Second),
@@ -127,9 +103,10 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     // Stop here too: a sensor fault or mode change must not depend on a command
     // executing.
     if (!isControlEnabled() || directionBlocked(requestedVolts)) {
-      if (requestedVolts != 0) {
+      if (positionMoveActive || requestedVolts != 0) {
         outputBlocked = true;
       }
+      clearPositionTarget();
       stop();
     }
     configurationAlert.setText(inputs.configurationStatus);
@@ -150,9 +127,10 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     SmartDashboard.putString("Arm/ConfigurationStatus", inputs.configurationStatus);
     SmartDashboard.putNumber("Arm/EncoderRotation", inputs.encoderRotations);
     SmartDashboard.putBoolean("Arm/PositionHoldAvailable", positionHoldAvailable());
+    SmartDashboard.putBoolean("Arm/PositionMoveActive", positionMoveActive);
     SmartDashboard.putNumber("Arm/TargetDegrees", Math.toDegrees(targetAngleRadians));
-    SmartDashboard.putNumber("Arm/PositionSetpointDegrees", Double.isNaN(targetAngleRadians)
-        ? Double.NaN : Math.toDegrees(positionSetpoint.position));
+    SmartDashboard.putNumber("Arm/PositionSetpointDegrees", Math.toDegrees(
+        positionMoveActive ? inputs.positionSetpointRadians : targetAngleRadians));
     if (Double.isFinite(inputs.angleRadians)) {
       drawing.setAngle(Math.toDegrees(inputs.angleRadians));
     }
@@ -208,7 +186,7 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     return manual(demand, () -> false, () -> false);
   }
 
-  /** A face button tap adjusts the target. Joystick motion takes over from position hold. */
+  /** A face button tap adjusts the target, then motor output stops once the arm settles. */
   public Command manual(DoubleSupplier demand, BooleanSupplier up, BooleanSupplier down) {
     return runEnd(
         () -> runManual(demand.getAsDouble(), up.getAsBoolean(), down.getAsBoolean()),
@@ -249,44 +227,52 @@ public class Arm extends SubsystemBase implements AutoCloseable {
       return;
     }
 
+    boolean targetChanged = false;
     if (nudgeUp || nudgeDown) {
-      if (Double.isNaN(targetAngleRadians)) {
-        if (inputs.angleRadians < minAngleRadians || inputs.angleRadians > maxAngleRadians) {
-          stop();
-          return;
-        }
-        targetAngleRadians = inputs.angleRadians;
-        positionSetpoint = new TrapezoidProfile.State(inputs.angleRadians, 0);
+      if (!positionMoveActive
+          && (inputs.angleRadians < minAngleRadians || inputs.angleRadians > maxAngleRadians)) {
+        stop();
+        return;
       }
+      double previousTarget = Double.isNaN(targetAngleRadians)
+          ? inputs.angleRadians : targetAngleRadians;
       double step = nudgeUp ? ArmControl.POSITION_NUDGE_RADIANS : -ArmControl.POSITION_NUDGE_RADIANS;
-      targetAngleRadians = MathUtil.clamp(targetAngleRadians + step, minAngleRadians, maxAngleRadians);
+      double nextTarget = MathUtil.clamp(previousTarget + step, minAngleRadians, maxAngleRadians);
+      if (nextTarget != previousTarget) {
+        targetAngleRadians = nextTarget;
+        positionMoveActive = true;
+        targetChanged = true;
+      }
     }
 
-    if (Double.isNaN(targetAngleRadians)) {
+    if (!positionMoveActive) {
       stop();
       return;
     }
 
-    var next = positionProfile.calculate(Constants.LOOP_PERIOD_SECONDS, positionSetpoint,
-        new TrapezoidProfile.State(targetAngleRadians, 0));
-    double volts = positionController.calculate(inputs.angleRadians, next.position);
-    if (positionFeedforward != null) {
-      volts += positionFeedforward.calculateWithVelocities(
-          positionSetpoint.position + ArmControl.GRAVITY_ANGLE_OFFSET_RADIANS,
-          positionSetpoint.velocity, next.velocity);
-    } else if (directionBlocked(volts)) {
-      positionController.reset();
+    if (!targetChanged
+        && Math.abs(inputs.positionSetpointRadians - targetAngleRadians)
+            <= ArmControl.POSITION_REFERENCE_TOLERANCE_RADIANS
+        && Math.abs(inputs.positionSetpointVelocityRadiansPerSecond)
+            <= ArmControl.POSITION_REFERENCE_SETTLE_SPEED_RADIANS_PER_SECOND
+        && Math.abs(inputs.angleRadians - targetAngleRadians) <= ArmControl.POSITION_TOLERANCE_RADIANS
+        && Math.abs(inputs.velocityRadiansPerSecond)
+            <= ArmControl.POSITION_SETTLE_SPEED_RADIANS_PER_SECOND) {
+      positionMoveActive = false;
+      stop();
+      return;
     }
-    positionSetpoint = next;
-    setVoltage(MathUtil.clamp(volts,
-        -ArmControl.POSITION_HOLD_MAX_VOLTS, ArmControl.POSITION_HOLD_MAX_VOLTS));
+    requestedVolts = 0;
+    if (!io.setPosition(targetAngleRadians)) {
+      outputBlocked = true;
+      clearPositionTarget();
+      stop();
+    }
   }
 
   private void clearPositionTarget() {
-    if (!Double.isNaN(targetAngleRadians)) {
-      targetAngleRadians = Double.NaN;
-      positionController.reset();
-    }
+    targetAngleRadians = Double.NaN;
+    positionMoveActive = false;
   }
 
   public Command sysIdQuasistatic(Direction direction) {
