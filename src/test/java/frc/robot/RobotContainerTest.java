@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.wpi.first.wpilibj.simulation.DriverStationSim;
 import edu.wpi.first.wpilibj.simulation.XboxControllerSim;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
+import frc.robot.Constants.ArmControl;
 import frc.robot.subsystems.Arm;
 import frc.robot.subsystems.FakeArmIO;
 import org.junit.jupiter.api.AfterEach;
@@ -46,7 +48,7 @@ class RobotContainerTest extends RobotTestBase {
     assertEquals(0.0, io.output);
     controllerSim.setLeftBumperButton(true);
     ticks(4);
-    assertEquals(2.0, io.output);
+    assertEquals(ArmControl.MANUAL_MAX_VOLTS, io.output);
     controllerSim.setLeftBumperButton(false);
     ticks(2);
     assertEquals(0.0, io.output);
@@ -58,6 +60,49 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setLeftY(-0.05);
     ticks(4);
     assertEquals(0.0, io.output, 1e-9);
+  }
+
+  @Test
+  void manualButtonsNudgeOncePerPressAndHoldUntilDeadmanRelease() {
+    io.angle = Math.toRadians(20);
+    controllerSim.setLeftBumperButton(true);
+    controllerSim.setYButton(true);
+    ticks(10);
+    assertEquals(25, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
+    assertTrue(io.output > 0);
+
+    controllerSim.setYButton(false);
+    io.angle = Math.toRadians(24);
+    ticks(3);
+    assertEquals(25, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
+    assertTrue(io.output > 0);
+
+    controllerSim.setAButton(true);
+    ticks(50);
+    assertEquals(20, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
+    assertEquals(20, SmartDashboard.getNumber("Arm/PositionSetpointDegrees", Double.NaN), 1e-9);
+
+    controllerSim.setAButton(false);
+    controllerSim.setLeftBumperButton(false);
+    ticks(2);
+    assertEquals(0.0, io.output);
+    assertTrue(Double.isNaN(SmartDashboard.getNumber("Arm/TargetDegrees", 0)));
+  }
+
+  @Test
+  void positionHoldDropsTargetOnFeedbackLoss() {
+    controllerSim.setLeftBumperButton(true);
+    controllerSim.setYButton(true);
+    ticks(3);
+    assertTrue(io.output > 0);
+
+    io.age = ArmControl.MAX_FEEDBACK_AGE_SECONDS + 0.01;
+    ticks(2);
+    assertEquals(0.0, io.output);
+    io.age = 0;
+    ticks(3);
+    assertEquals(0.0, io.output);
+    assertTrue(Double.isNaN(SmartDashboard.getNumber("Arm/TargetDegrees", 0)));
   }
 
   @ParameterizedTest
@@ -77,13 +122,13 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setRightBumperButton(true);
     controllerSim.setBButton(true);
     ticks(6);
-    assertEquals(2.0, io.output);
+    assertEquals(ArmControl.SYSID_STEP_VOLTS, io.output);
     controllerSim.setYButton(true);
     ticks(2);
     assertEquals(0.0, io.output);
     controllerSim.setYButton(false);
     ticks(6);
-    assertEquals(2.0, io.output);
+    assertEquals(ArmControl.SYSID_STEP_VOLTS, io.output);
     controllerSim.setLeftBumperButton(true);
     ticks(2);
     assertEquals(0.0, io.output);
@@ -94,7 +139,7 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setLeftBumperButton(true);
     controllerSim.setLeftY(-1);
     ticks(4);
-    assertEquals(2.0, io.output);
+    assertEquals(ArmControl.MANUAL_MAX_VOLTS, io.output);
     controllerSim.setAxisCount(0);
     controllerSim.setButtonCount(0);
     controllerSim.setPOVCount(0);

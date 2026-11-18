@@ -9,6 +9,9 @@ import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
+import frc.robot.Constants;
+import frc.robot.Constants.ArmControl;
+import frc.robot.Constants.ArmHardware;
 import frc.robot.RobotTestBase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,9 +42,40 @@ class ArmTest extends RobotTestBase {
     Command command = arm.manual(() -> 10);
     CommandScheduler.getInstance().schedule(command);
     ticks(4);
-    assertEquals(2.0, io.output);
+    assertEquals(ArmControl.MANUAL_MAX_VOLTS, io.output);
     command.cancel();
     assertEquals(0.0, io.output);
+  }
+
+  @Test
+  void positionNudgeClampsToRealUpperLimit() {
+    CommandScheduler.getInstance().cancelAll();
+    arm.close();
+    io.angle = Math.toRadians(98);
+    arm = new Arm(io, ArmHardware.MIN_ANGLE_RADIANS, ArmHardware.MAX_ANGLE_RADIANS);
+    ticks(1);
+    assertEquals(98, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 1e-9);
+    assertTrue(SmartDashboard.getBoolean("Arm/PositionHoldAvailable", false));
+    Command hold = arm.manual(() -> 0, () -> true, () -> false);
+    CommandScheduler.getInstance().schedule(hold);
+    ticks(4);
+    assertTrue(hold.isScheduled());
+    assertTrue(io.output > 0);
+    assertEquals(100, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
+    io.angle = Math.toRadians(100);
+    ticks(1);
+    assertTrue(io.output <= 0, "At the upper limit, the arm may only drive inward");
+  }
+
+  @Test
+  void positionHoldAppliesGravityVoltageAtTheSettledTarget() {
+    io.angle = Math.toRadians(15);
+    ticks(1);
+    CommandScheduler.getInstance().schedule(arm.manual(() -> 0, () -> true, () -> false));
+    ticks(35);
+    io.angle = Math.toRadians(20);
+    ticks(2);
+    assertEquals(0.70137, io.output, 1e-5);
   }
 
   @Test
@@ -66,12 +100,12 @@ class ArmTest extends RobotTestBase {
   }
 
   @ParameterizedTest
-  @CsvSource({"1.1, 1, 0", "1.1, -1, -2", "-1.1, -1, 0", "-1.1, 1, 2"})
-  void limitsBlockOnlyMotionFartherOutsideTravel(double angle, double demand, double expected) {
+  @CsvSource({"1.1, 1, 0", "1.1, -1, -1", "-1.1, -1, 0", "-1.1, 1, 1"})
+  void limitsBlockOnlyMotionFartherOutsideTravel(double angle, double demand, double outputFraction) {
     io.angle = angle;
     CommandScheduler.getInstance().schedule(arm.manual(() -> demand));
     ticks(4);
-    assertEquals(expected, io.output);
+    assertEquals(outputFraction * ArmControl.MANUAL_MAX_VOLTS, io.output);
   }
 
   @ParameterizedTest
@@ -80,7 +114,7 @@ class ArmTest extends RobotTestBase {
   void feedbackFaultStopsAnAlreadyMovingArm(String fault) {
     CommandScheduler.getInstance().schedule(arm.manual(() -> 1));
     ticks(4);
-    assertEquals(2.0, io.output);
+    assertEquals(ArmControl.MANUAL_MAX_VOLTS, io.output);
     switch (fault) {
       case "disconnected" -> io.connected = false;
       case "stale" -> io.age = 0.11;
@@ -99,7 +133,7 @@ class ArmTest extends RobotTestBase {
   void leavingTeleopStopsManualOutput(String mode) {
     CommandScheduler.getInstance().schedule(arm.manual(() -> 1));
     ticks(4);
-    assertEquals(2.0, io.output);
+    assertEquals(ArmControl.MANUAL_MAX_VOLTS, io.output);
     switch (mode) {
       case "disabled" -> DriverStationSim.setEnabled(false);
       case "autonomous" -> DriverStationSim.setAutonomous(true);
@@ -121,9 +155,9 @@ class ArmTest extends RobotTestBase {
     assertEquals(forward ? 1.0 : -1.0, Math.signum(io.output));
     ticks(10);
     if (quasistatic) {
-      assertEquals(0.25 * 0.20, Math.abs(io.output) - first, 1e-5);
+      assertEquals(ArmControl.SYSID_RAMP_VOLTS_PER_SECOND * 0.20, Math.abs(io.output) - first, 1e-5);
     } else {
-      assertEquals(2.0, Math.abs(io.output));
+      assertEquals(ArmControl.SYSID_STEP_VOLTS, Math.abs(io.output));
     }
     command.cancel();
     assertEquals(0.0, io.output);
@@ -134,7 +168,7 @@ class ArmTest extends RobotTestBase {
   void eachSysIdTestTimesOut(boolean quasistatic, boolean forward) {
     Command command = routine(quasistatic, forward);
     CommandScheduler.getInstance().schedule(command);
-    ticks(210);
+    ticks((int) Math.ceil(ArmControl.SYSID_TIMEOUT_SECONDS / Constants.LOOP_PERIOD_SECONDS) + 2);
     assertFalse(command.isScheduled());
     assertEquals(0.0, io.output);
   }
@@ -145,7 +179,7 @@ class ArmTest extends RobotTestBase {
     Command command = arm.sysIdDynamic(Direction.kForward);
     CommandScheduler.getInstance().schedule(command);
     ticks(6);
-    assertEquals(2.0, io.output);
+    assertEquals(ArmControl.SYSID_STEP_VOLTS, io.output);
     switch (cause) {
       case "limit" -> io.angle = 1.0;
       case "stale" -> io.age = 0.11;

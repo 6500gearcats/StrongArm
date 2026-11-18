@@ -17,6 +17,19 @@ public final class Constants {
 
   public static final class ArmControl {
     public static final double MANUAL_MAX_VOLTS = 4.0;
+    public static final double POSITION_NUDGE_RADIANS = Math.toRadians(5);
+    public static final double POSITION_MAX_VELOCITY_RADIANS_PER_SECOND = Math.toRadians(30);
+    public static final double POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED =
+        Math.toRadians(60);
+    // SysId Arm analysis in radians, with Default Position feedback gains.
+    public static final double POSITION_KS = 0.3036;
+    public static final double POSITION_KG = 0.72807;
+    public static final double POSITION_KV = 0.16686;
+    public static final double POSITION_KA = 0.42367;
+    public static final double POSITION_KP = 0.8754;
+    public static final double POSITION_KD = 3.2667;
+    public static final double GRAVITY_ANGLE_OFFSET_RADIANS = -0.077427;
+    public static final double POSITION_HOLD_MAX_VOLTS = 2.0;
     public static final double MAX_OUTPUT_VOLTS = 12.0;
     public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.35;
     public static final double SYSID_STEP_VOLTS = 1.1;
@@ -47,7 +60,7 @@ public final class Constants {
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
     public static final double CANCODER_OFFSET_ROTATION = -0.276;
     public static final double MIN_ANGLE_RADIANS = 0.0;
-    public static final double MAX_ANGLE_RADIANS = Math.PI * 2;
+    public static final double MAX_ANGLE_RADIANS = Math.toRadians(100);
     public static final double SUPPLY_CURRENT_LIMIT_AMPS = 50.0;
     public static final double STATOR_CURRENT_LIMIT_AMPS = 50.0;
 
@@ -94,6 +107,8 @@ public final class Constants {
     public static final double MIN_ANGLE_RADIANS = Math.toRadians(-45);
     public static final double MAX_ANGLE_RADIANS = Math.toRadians(90);
     public static final double INITIAL_ANGLE_RADIANS = 0.0;
+    public static final double POSITION_KP = 5.0;
+    public static final double POSITION_KI = 3.0;
 
     private ArmSimulation() {
     }

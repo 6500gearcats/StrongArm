@@ -7,9 +7,24 @@ import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.Constants.ArmSimulation;
 import frc.robot.RobotTestBase;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 class ArmSimulationTest extends RobotTestBase {
+  @Test
+  void positionHoldMovesToTargetAndResistsGravityAfterRelease() {
+    var up = new AtomicBoolean(true);
+    try (Arm arm = new Arm(new ArmIOSim(),
+        ArmSimulation.MIN_ANGLE_RADIANS, ArmSimulation.MAX_ANGLE_RADIANS)) {
+      CommandScheduler.getInstance().schedule(arm.manual(() -> 0, up::get, () -> false));
+      ticks(3);
+      up.set(false);
+      double target = SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN);
+      ticks(250);
+      assertEquals(target, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 0.5);
+    }
+  }
+
   @Test
   void modelHasGravityAndProducesFiniteSensorMeasurements() {
     var io = new ArmIOSim();

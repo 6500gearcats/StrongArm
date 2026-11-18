@@ -64,13 +64,24 @@ and wait for **Java: Ready** before running **WPILib: Simulate Robot Code**.
 
 | Hold | Action |
 | --- | --- |
-| Left bumper + left stick Y | Manual jog; stick up raises the arm, capped at 2 V |
+| Left bumper + left stick Y | Manual jog; stick up raises the arm |
+| Left bumper + tap Y | Raise the position target by 5° |
+| Left bumper + tap A | Lower the position target by 5° |
 | Right bumper + Y | SysId quasistatic forward: gradually increasing positive voltage |
 | Right bumper + A | SysId quasist
 atic reverse: gradually increasing negative voltage |
 | Right bumper + B | SysId dynamic forward: positive voltage step |
 | Right bumper + X | SysId dynamic reverse: negative voltage step |
-| Release the bumper or test button | Command zero output |
+| Release the bumper or a SysId test button | Command zero output |
+
+Keep holding left bumper after a tap to hold the target. Successive taps adjust the
+target within the travel limits. Moving the stick takes over and clears the target.
+`Arm/TargetDegrees` shows the final target, and `Arm/PositionSetpointDegrees`
+shows the angle the motion profile is asking the controller to follow. The real
+arm uses SysId feedforward and PD feedback, with a 2 V output cap in position mode.
+The configured travel range is 0° through 100°. The fitted angle offset is used
+for gravity compensation. Encoder readings and travel limits use their original
+angle reference.
 
 Both bumpers together or multiple SysId face buttons stop the motion. Controller
 disconnection also cancels the bound command. Each SysId run ends on release, a travel limit,
@@ -84,8 +95,7 @@ real arm. Increase them only as appropriate after commissioning; a test may not 
 enough to collect useful data at the initial voltages.
 
 **Zero voltage and brake mode do not actively hold an arm against gravity.** Support the
-mechanism when enabling, disabling, releasing controls, or positioning it for a test. This
-first lesson intentionally has no position controller or gravity feedforward.
+mechanism when enabling, disabling, releasing the bumper, or positioning it for a test.
 
 ## How the code fits together
 

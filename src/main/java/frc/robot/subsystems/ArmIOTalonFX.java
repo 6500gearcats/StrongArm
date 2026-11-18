@@ -41,13 +41,10 @@ public class ArmIOTalonFX implements ArmIO {
     this(ArmHardware.COMMISSIONED);
   }
 
-  // Tests can force the lock without constructing devices after the real robot is
-  // commissioned.
   ArmIOTalonFX(boolean commissioned) {
-    // if (!commissioned || !ArmHardware.hasValidSettings()) {
-    // return; // In particular, never construct a CAN device with the placeholder
-    // ID -1.
-    // }
+    if (!commissioned) {
+      return;
+    }
 
     CANBus bus = ArmHardware.CAN_BUS.equals("rio")
         ? CANBus.roboRIO()

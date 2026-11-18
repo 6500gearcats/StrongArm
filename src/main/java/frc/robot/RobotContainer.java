@@ -36,7 +36,9 @@ public class RobotContainer implements AutoCloseable {
         arm.manual(
             () ->
                 -MathUtil.applyDeadband(
-                    controller.getLeftY(), Constants.Operator.STICK_DEADBAND)));
+                    controller.getLeftY(), Constants.Operator.STICK_DEADBAND),
+            controller.getHID()::getYButton,
+            controller.getHID()::getAButton));
 
     // Exactly one face button must be held. Conflicting buttons stop the current test.
     characterize
