@@ -19,7 +19,7 @@ public final class Constants {
     public static final int MOTOR_CAN_ID = 14;
     public static final double MANUAL_MAX_VOLTS = 4.0;
     // Verify positive voltage extends the installed mechanism.
-    public static final boolean MOTOR_CLOCKWISE_POSITIVE = false;
+    public static final boolean MOTOR_CLOCKWISE_POSITIVE = true;
 
     private ElevatorConfig() {
     }

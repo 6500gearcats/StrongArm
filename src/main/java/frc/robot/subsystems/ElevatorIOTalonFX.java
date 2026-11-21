@@ -32,6 +32,7 @@ public class ElevatorIOTalonFX implements ElevatorIO {
     if (!configured) {
       DriverStation.reportError("Elevator motor configuration failed: " + status, false);
     }
+    motor.setPosition(0);
     rotorPosition.setUpdateFrequency(50);
   }
 
