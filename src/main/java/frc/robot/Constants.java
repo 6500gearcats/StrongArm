@@ -47,17 +47,17 @@ public final class Constants {
     public static final double POSITION_REFERENCE_TOLERANCE_RADIANS = Math.toRadians(0.1);
     public static final double POSITION_REFERENCE_SETTLE_SPEED_RADIANS_PER_SECOND = Math.toRadians(0.5);
     // SysId Arm analysis in radians, with Default Position feedback gains.
-    public static final double POSITION_KS = 0.72822;
-    public static final double POSITION_KG = 0.72807;
-    public static final double POSITION_KV = 1.233;
-    public static final double POSITION_KA = 2.3222;
-    public static final double POSITION_KP = 1.8754;
+    public static final double POSITION_KS = 0.417;
+    public static final double POSITION_KG = 0.49;
+    public static final double POSITION_KV = 1.78;
+    public static final double POSITION_KA = 1.46;
+    public static final double POSITION_KP = 0.8754;
     public static final double POSITION_KD = 0.0;
     public static final double GRAVITY_ANGLE_OFFSET_RADIANS = -0.077427;
-    public static final double MAX_OUTPUT_VOLTS = 12.0;
-    public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.35;
-    public static final double SYSID_STEP_VOLTS = 1.1;
-    public static final double SYSID_TIMEOUT_SECONDS = 7.0;
+    public static final double MAX_OUTPUT_VOLTS = 12.00
+    public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.75;
+    public static final double SYSID_STEP_VOLTS = 2.0;
+    public static final double SYSID_TIMEOUT_SECONDS = 5.0;
     public static final double MAX_FEEDBACK_AGE_SECONDS = 0.10;
 
     private ArmControl() {
@@ -84,9 +84,9 @@ public final class Constants {
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
     public static final double CANCODER_OFFSET_ROTATION = -0.276;
     public static final double MIN_ANGLE_RADIANS = -Math.toRadians(90.0);
-    public static final double MAX_ANGLE_RADIANS = Math.toRadians(100);
-    public static final double SUPPLY_CURRENT_LIMIT_AMPS = 50.0;
-    public static final double STATOR_CURRENT_LIMIT_AMPS = 50.0;
+    public static final double MAX_ANGLE_RADIANS = Math.toRadians(110);
+    public static final double SUPPLY_CURRENT_LIMIT_AMPS = 150.0;
+    public static final double STATOR_CURRENT_LIMIT_AMPS = 150.0;
 
     /**
      * The initial shell supports bounded travel inside the CANcoder's signed
