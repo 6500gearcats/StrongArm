@@ -27,16 +27,26 @@ public class Elevator extends SubsystemBase implements AutoCloseable {
   public void periodic() {
     io.updateInputs(inputs);
     SmartDashboard.putNumber("Elevator/MotorRotations", inputs.motorRotations);
+    double travelFraction = (inputs.motorRotations - ElevatorConfig.RETRACTED_ROTATIONS)
+        / (ElevatorConfig.EXTENDED_ROTATIONS - ElevatorConfig.RETRACTED_ROTATIONS);
+    SmartDashboard.putNumber("Elevator/ExtensionCm", travelFraction * ElevatorConfig.FULL_EXTENSION_CM);
   }
 
   /** A signed fraction of full manual voltage, positive to extend. */
   public Command manual(DoubleSupplier demand) {
-    return runEnd(() -> {
-      double volts = demand.getAsDouble() * ElevatorConfig.MANUAL_MAX_VOLTS;
-      io.setVoltage(Double.isFinite(volts)
-          ? MathUtil.clamp(volts, -ElevatorConfig.MANUAL_MAX_VOLTS, ElevatorConfig.MANUAL_MAX_VOLTS)
-          : 0.0);
-    }, this::stop).withName("Elevator Manual");
+    return runEnd(() -> setManualVoltage(demand.getAsDouble() * ElevatorConfig.MANUAL_MAX_VOLTS),
+        this::stop).withName("Elevator Manual");
+  }
+
+  private void setManualVoltage(double volts) {
+    double rotations = inputs.motorRotations;
+    if (!Double.isFinite(volts) || !Double.isFinite(rotations)
+        || (volts < 0 && rotations <= ElevatorConfig.RETRACTED_ROTATIONS)
+        || (volts > 0 && rotations >= ElevatorConfig.EXTENDED_ROTATIONS)) {
+      stop();
+      return;
+    }
+    io.setVoltage(MathUtil.clamp(volts, -ElevatorConfig.MANUAL_MAX_VOLTS, ElevatorConfig.MANUAL_MAX_VOLTS));
   }
 
   public void stop() {

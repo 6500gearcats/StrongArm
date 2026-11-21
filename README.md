@@ -93,9 +93,11 @@ re-enabling preserves this reference.
 
 Briefly jog the right stick up at low output to verify extension. If the motor drives
 toward the retracted stop, release the stick and reverse
-`ElevatorConfig.MOTOR_CLOCKWISE_POSITIVE`. Record the signed motor turns at full extension
-and check that the reading returns near zero when retracted. Approach each endpoint
-slowly and release the stick before binding, since travel limits are still uncalibrated.
+`ElevatorConfig.MOTOR_CLOCKWISE_POSITIVE`. The elevator permits travel from **0 to 84
+motor rotations**, corresponding to **0 to 34.8 cm** of extension. SmartDashboard shows
+the linearly calibrated distance at `Elevator/ExtensionCm` (42 rotations = 17.4 cm).
+At either limit, the controller blocks further motion in that direction and allows
+the right stick to drive back into range.
 
 Keep holding left bumper during a pivot position move. Once the motion profile finishes and the
 arm is within 1° of the target and moving at 5°/s or less, motor output stops and

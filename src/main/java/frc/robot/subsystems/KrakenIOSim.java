@@ -9,7 +9,7 @@ import frc.robot.Constants;
 class KrakenIOSim implements KrakenIO {
   private static final DCMotor MOTOR = DCMotor.getKrakenX44(1);
   private static final double INERTIA_KG_METERS_SQUARED = 0.001;
-  private final DCMotorSim sim = new DCMotorSim(
+  protected final DCMotorSim sim = new DCMotorSim(
       LinearSystemId.createDCMotorSystem(MOTOR, INERTIA_KG_METERS_SQUARED, 1.0), MOTOR);
 
   @Override

@@ -38,6 +38,7 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setPOVCount(1);
     controllerSim.notifyNewData();
     elevator = new Elevator(elevatorIO);
+    elevatorIO.rotations = 42.0; // Start away from both stops for manual binding tests.
     container = new RobotContainer(new Arm(io, -1, 1), elevator, new Wrist(wristIO), controller);
     ticks(2);
   }
@@ -229,6 +230,31 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setRightBumperButton(false);
     ticks(2);
     assertEquals(4.0, elevatorIO.volts);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"0, 1", "-0.25, 1", "84, -1", "84.25, -1"})
+  void elevatorStopsHeldJogAtLimitAndAllowsReturn(double limitReading, double outwardStick) {
+    controllerSim.setRightY(outwardStick);
+    ticks(1);
+    assertEquals(-4 * outwardStick, elevatorIO.volts);
+    elevatorIO.rotations = limitReading;
+    ticks(1);
+    assertEquals(0.0, elevatorIO.volts);
+    controllerSim.setRightY(-outwardStick);
+    ticks(1);
+    assertEquals(4 * outwardStick, elevatorIO.volts);
+  }
+
+  @Test
+  void elevatorStopsIfPositionBecomesUnavailable() {
+    controllerSim.setRightY(-1);
+    ticks(1);
+    assertEquals(4.0, elevatorIO.volts);
+    elevatorIO.rotations = Double.NaN;
+    ticks(1);
+    assertEquals(0.0, elevatorIO.volts);
+    assertTrue(Double.isNaN(SmartDashboard.getNumber("Elevator/ExtensionCm", 0)));
   }
 
   @Test

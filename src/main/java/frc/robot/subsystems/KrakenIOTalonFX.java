@@ -3,6 +3,7 @@ package frc.robot.subsystems;
 import static edu.wpi.first.units.Units.Rotations;
 
 import com.ctre.phoenix6.CANBus;
+import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.MotorOutputConfigs;
 import com.ctre.phoenix6.controls.VoltageOut;
@@ -11,6 +12,7 @@ import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.wpilibj.DriverStation;
+import java.util.function.Function;
 
 /** Kraken X44 on the roboRIO bus, using the integrated rotor encoder. */
 class KrakenIOTalonFX implements KrakenIO {
@@ -20,6 +22,11 @@ class KrakenIOTalonFX implements KrakenIO {
   private final boolean configured;
 
   KrakenIOTalonFX(String mechanism, int canId, boolean clockwisePositive) {
+    this(mechanism, canId, clockwisePositive, motor -> StatusCode.OK);
+  }
+
+  KrakenIOTalonFX(String mechanism, int canId, boolean clockwisePositive,
+      Function<TalonFX, StatusCode> configureMechanism) {
     motor = new TalonFX(canId, CANBus.roboRIO());
     rotorPosition = motor.getRotorPosition();
     motor.stopMotor();
@@ -29,6 +36,9 @@ class KrakenIOTalonFX implements KrakenIO {
         ? InvertedValue.Clockwise_Positive
         : InvertedValue.CounterClockwise_Positive;
     var status = motor.getConfigurator().apply(output);
+    if (status.isOK()) {
+      status = configureMechanism.apply(motor);
+    }
     if (status.isOK()) {
       // Report motor rotations relative to robot program startup.
       status = motor.setPosition(0.0);
