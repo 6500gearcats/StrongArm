@@ -1,16 +1,16 @@
 # StrongArm
 
-GearCats 6500's Java training robot for **one arm**, driven by **one Kraken / Talon FX** with a
-**CANcoder mounted 1:1 on the arm pivot**. Start with manual voltage control and system
-identification (SysId); add feedforward and position control in a later lesson.
+GearCats 6500's Java training robot has a Kraken-driven arm pivot with a 1:1 CANcoder
+and a telescoping extension driven by a Kraken X44. The pivot supports manual control,
+position moves, and system identification (SysId). The extension supports manual voltage
+control and reports motor rotations for calibration.
 
 The project uses WPILib / GradleRIO **2026.2.1**, Java **17**, Gradle **8.11**, and Phoenix
 **26.1.0**. The included wrapper downloads Gradle when necessary. Install the 2026 WPILib tools
 on each student's computer; no separate system Java installation is needed.
 
-**The initial checkout works in simulation. Real motor output is locked.** Unknown hardware
-settings are deliberately `-1` or `Double.NaN`, and `ArmHardware.COMMISSIONED` is `false`.
-The real IO class constructs no CAN devices until that flag and all settings are valid.
+The pivot uses the hardware settings in `Constants.ArmHardware`. The extension uses its own
+`Constants.ElevatorConfig` and runs independently of the pivot commissioning flag.
 
 ## Build and try it
 
@@ -64,17 +64,28 @@ and wait for **Java: Ready** before running **WPILib: Simulate Robot Code**.
 
 | Hold | Action |
 | --- | --- |
+| Right stick Y alone | Extend up to +4 V or retract down to −4 V. Center commands 0 V. |
 | Left bumper + left stick Y | Manual jog; stick up raises the arm |
 | Left bumper + tap Y | Raise the position target by 5° |
 | Left bumper + tap A | Lower the position target by 5° |
 | Right bumper + Y | SysId quasistatic forward: gradually increasing positive voltage |
-| Right bumper + A | SysId quasist
-atic reverse: gradually increasing negative voltage |
+| Right bumper + A | SysId quasistatic reverse: gradually increasing negative voltage |
 | Right bumper + B | SysId dynamic forward: positive voltage step |
 | Right bumper + X | SysId dynamic reverse: negative voltage step |
-| Release the bumper or a SysId test button | Command zero output |
+| Release the bumper or a SysId test button | Stop the pivot |
 
-Keep holding left bumper during the move. Once the motion profile finishes and the
+The right stick uses a 0.10 deadband, then scales linearly to full voltage. It works while
+the left stick controls the pivot. Holding the right bumper stops the extension for pivot
+SysId. Disconnecting the controller or leaving enabled teleop also stops elevator output.
+
+**Extension calibration.** Start with the extension between its mechanical stops. Briefly
+jog the right stick at low output in each direction. If up retracts, reverse
+`ElevatorConfig.MOTOR_CLOCKWISE_POSITIVE` and verify again. Watch
+`Elevator/MotorRotations` on SmartDashboard, including while disabled. Record the signed
+motor turns at each endpoint in the same power session. This version has no calibrated
+extension limits, so approach each endpoint slowly and release the stick before binding.
+
+Keep holding left bumper during a pivot position move. Once the motion profile finishes and the
 arm is within 1° of the target and moving at 5°/s or less, motor output stops and
 the brake takes over. The motor waits for another tap, even if the arm moves off the
 target. Successive taps adjust the target within the travel limits. Moving the stick
@@ -93,7 +104,7 @@ a feedback/configuration fault, leaving teleop, or timeout. After a run ends, re
 controls before starting another run.
 
 SysId uses a **0.35 V/s** ramp, a **1.1 V** step, and a **5-second** timeout.
-Joystick jog uses a **0.10 stick deadband** and a **4 V** maximum. All voltage
+Joystick jog uses a **0.10 stick deadband** and a **4 V** maximum. Pivot voltage
 requests also share the **12 V** limit in `Constants.ArmControl`.
 
 **Zero voltage and brake mode do not actively hold an arm against gravity.** Support the
@@ -106,7 +117,8 @@ Main -> Robot -> CommandScheduler
           |
           +-> RobotContainer: controller bindings
                     |
-                    +-> Arm: the only subsystem, commands, limits, SysId, telemetry
+                    +-> Elevator -> ElevatorIO (Kraken X44 or simulated rotor)
+                    +-> Arm: pivot commands, limits, SysId, telemetry
                           |
                           +-> ArmIO
                                +-> ArmIOTalonFX: real Kraken + CANcoder
@@ -114,7 +126,7 @@ Main -> Robot -> CommandScheduler
 ```
 
 - `Robot` starts WPILib/Driver Station logging and runs the scheduler every **20 ms**. Mode
-  transitions cancel commands and command zero arm output.
+  transitions cancel commands and stop both motors.
 - `Arm` owns the manual command, `sysIdQuasistatic(Direction)`, and `sysIdDynamic(Direction)`.
   Both control paths use the same voltage checks. The idle command continuously requests zero.
 - `ArmIO.Inputs` contains measured angle, angular velocity, motor voltage, current, sample age,

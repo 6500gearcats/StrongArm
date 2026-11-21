@@ -15,6 +15,16 @@ public final class Constants {
     }
   }
 
+  public static final class ElevatorConfig {
+    public static final int MOTOR_CAN_ID = 14;
+    public static final double MANUAL_MAX_VOLTS = 4.0;
+    // Verify positive voltage extends the installed mechanism.
+    public static final boolean MOTOR_CLOCKWISE_POSITIVE = false;
+
+    private ElevatorConfig() {
+    }
+  }
+
   public static final class ArmControl {
     public static final double MANUAL_MAX_VOLTS = 4.0;
     public static final double POSITION_NUDGE_RADIANS = Math.toRadians(5);

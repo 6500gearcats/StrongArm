@@ -29,8 +29,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 
 /**
- * The robot's only subsystem: manual control, shared output checks, and
- * characterization.
+ * Pivot manual control, shared output checks, and characterization.
  */
 public class Arm extends SubsystemBase implements AutoCloseable {
   private final ArmIO io;

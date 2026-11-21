@@ -7,19 +7,22 @@ import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.subsystems.Arm;
+import frc.robot.subsystems.Elevator;
 
-/** All controller bindings are here; motor and sensor details stay inside Arm. */
+/** Controller bindings for the pivot and extension. */
 public class RobotContainer implements AutoCloseable {
   private final Arm arm;
+  private final Elevator elevator;
   private final CommandXboxController controller;
 
   public RobotContainer() {
-    this(new Arm(), new CommandXboxController(Constants.Operator.CONTROLLER_PORT));
+    this(new Arm(), new Elevator(), new CommandXboxController(Constants.Operator.CONTROLLER_PORT));
   }
 
   // Constructor injection also lets tests exercise the real bindings using a virtual controller.
-  RobotContainer(Arm arm, CommandXboxController controller) {
+  RobotContainer(Arm arm, Elevator elevator, CommandXboxController controller) {
     this.arm = arm;
+    this.elevator = elevator;
     this.controller = controller;
     configureBindings();
   }
@@ -31,6 +34,11 @@ public class RobotContainer implements AutoCloseable {
         teleop.and(controller.leftBumper()).and(controller.rightBumper().negate());
     Trigger characterize =
         teleop.and(controller.rightBumper()).and(controller.leftBumper().negate());
+
+    Trigger elevatorEnabled = teleop.and(controller.rightBumper().negate());
+    elevator.setDefaultCommand(elevator.manual(() -> elevatorEnabled.getAsBoolean()
+        ? -MathUtil.applyDeadband(controller.getRightY(), Constants.Operator.STICK_DEADBAND)
+        : 0.0));
 
     manual.whileTrue(
         arm.manual(
@@ -64,12 +72,14 @@ public class RobotContainer implements AutoCloseable {
     return true;
   }
 
-  public void stopArm() {
+  public void stopMechanisms() {
     arm.stop();
+    elevator.stop();
   }
 
   @Override
   public void close() {
     arm.close();
+    elevator.close();
   }
 }

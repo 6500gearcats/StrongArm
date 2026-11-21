@@ -10,6 +10,8 @@ import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import frc.robot.Constants.ArmControl;
 import frc.robot.subsystems.Arm;
+import frc.robot.subsystems.Elevator;
+import frc.robot.subsystems.ElevatorIO;
 import frc.robot.subsystems.FakeArmIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +21,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class RobotContainerTest extends RobotTestBase {
   private FakeArmIO io;
+  private final RecordingElevatorIO elevatorIO = new RecordingElevatorIO();
+  private Elevator elevator;
   private RobotContainer container;
   private XboxControllerSim controllerSim;
 
@@ -31,7 +35,8 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setAxisCount(6);
     controllerSim.setPOVCount(1);
     controllerSim.notifyNewData();
-    container = new RobotContainer(new Arm(io, -1, 1), controller);
+    elevator = new Elevator(elevatorIO);
+    container = new RobotContainer(new Arm(io, -1, 1), elevator, controller);
     ticks(2);
   }
 
@@ -142,13 +147,91 @@ class RobotContainerTest extends RobotTestBase {
   void controllerDisconnectionStopsManualMotion() {
     controllerSim.setLeftBumperButton(true);
     controllerSim.setLeftY(-1);
+    controllerSim.setRightY(1);
     ticks(4);
     assertEquals(ArmControl.MANUAL_MAX_VOLTS, io.output);
+    assertEquals(-4.0, elevatorIO.volts);
     controllerSim.setAxisCount(0);
     controllerSim.setButtonCount(0);
     controllerSim.setPOVCount(0);
     ticks(2);
     assertEquals(0.0, io.output);
+    assertEquals(0.0, elevatorIO.volts);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"-1, 4", "-0.55, 2", "-0.09, 0", "0, 0", "0.09, 0", "0.55, -2", "1, -4"})
+  void rightStickAloneCommandsProportionalElevatorVoltage(double rightY, double volts) {
+    controllerSim.setRightY(rightY);
+    ticks(2);
+    assertEquals(volts, elevatorIO.volts, 1e-6);
+    controllerSim.setRightY(0);
+    ticks(1);
+    assertEquals(0.0, elevatorIO.volts, 1e-6);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"2, 4", "-2, -4"})
+  void elevatorCapsOutOfRangeDemandAndStopsOnCancellation(double demand, double volts) {
+    var command = elevator.manual(() -> demand);
+    CommandScheduler.getInstance().schedule(command);
+    ticks(1);
+    assertEquals(volts, elevatorIO.volts);
+    command.cancel();
+    assertEquals(0.0, elevatorIO.volts);
+  }
+
+  @Test
+  void rightBumperStopsElevatorThroughoutPivotCharacterization() {
+    controllerSim.setRightY(-1);
+    ticks(2);
+    assertEquals(4.0, elevatorIO.volts);
+    controllerSim.setRightBumperButton(true);
+    ticks(1);
+    assertEquals(0.0, elevatorIO.volts);
+    controllerSim.setBButton(true);
+    ticks(6);
+    assertTrue(io.output > 0);
+    assertEquals(0.0, elevatorIO.volts);
+    controllerSim.setRightBumperButton(false);
+    ticks(2);
+    assertEquals(4.0, elevatorIO.volts);
+  }
+
+  @Test
+  void leavingTeleopStopsElevatorAndDisabledTelemetryStillUpdates() {
+    controllerSim.setRightY(-1);
+    ticks(2);
+    assertEquals(4.0, elevatorIO.volts);
+    DriverStationSim.setAutonomous(true);
+    ticks(2);
+    assertEquals(0.0, elevatorIO.volts);
+    DriverStationSim.setAutonomous(false);
+    ticks(2);
+    assertEquals(4.0, elevatorIO.volts);
+    DriverStationSim.setEnabled(false);
+    elevatorIO.rotations = -17.375;
+    ticks(2);
+    assertEquals(0.0, elevatorIO.volts);
+    assertEquals(-17.375, SmartDashboard.getNumber("Elevator/MotorRotations", Double.NaN));
+    elevatorIO.rotations = 31.625;
+    ticks(1);
+    assertEquals(31.625, SmartDashboard.getNumber("Elevator/MotorRotations", Double.NaN));
+  }
+
+  private static class RecordingElevatorIO implements ElevatorIO {
+    double volts;
+    double rotations;
+
+    @Override
+    public void setVoltage(double volts) {
+      this.volts = volts;
+    }
+
+    @Override
+    public void updateInputs(Inputs inputs) {
+      inputs.motorRotations = rotations;
+    }
   }
 
   @Test
