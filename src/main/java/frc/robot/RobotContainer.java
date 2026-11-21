@@ -8,21 +8,25 @@ import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.subsystems.Arm;
 import frc.robot.subsystems.Elevator;
+import frc.robot.subsystems.Wrist;
 
-/** Controller bindings for the pivot and extension. */
+/** Controller bindings for the pivot, extension, and wrist. */
 public class RobotContainer implements AutoCloseable {
   private final Arm arm;
   private final Elevator elevator;
+  private final Wrist wrist;
   private final CommandXboxController controller;
 
   public RobotContainer() {
-    this(new Arm(), new Elevator(), new CommandXboxController(Constants.Operator.CONTROLLER_PORT));
+    this(new Arm(), new Elevator(), new Wrist(),
+        new CommandXboxController(Constants.Operator.CONTROLLER_PORT));
   }
 
   // Constructor injection also lets tests exercise the real bindings using a virtual controller.
-  RobotContainer(Arm arm, Elevator elevator, CommandXboxController controller) {
+  RobotContainer(Arm arm, Elevator elevator, Wrist wrist, CommandXboxController controller) {
     this.arm = arm;
     this.elevator = elevator;
+    this.wrist = wrist;
     this.controller = controller;
     configureBindings();
   }
@@ -35,10 +39,15 @@ public class RobotContainer implements AutoCloseable {
     Trigger characterize =
         teleop.and(controller.rightBumper()).and(controller.leftBumper().negate());
 
-    Trigger elevatorEnabled = teleop.and(controller.rightBumper().negate());
-    elevator.setDefaultCommand(elevator.manual(() -> elevatorEnabled.getAsBoolean()
+    Trigger manualEnabled = teleop.and(controller.rightBumper().negate());
+    elevator.setDefaultCommand(elevator.manual(() -> manualEnabled.getAsBoolean()
         ? -MathUtil.applyDeadband(controller.getRightY(), Constants.Operator.STICK_DEADBAND)
         : 0.0));
+
+    Trigger x = controller.x();
+    Trigger b = controller.b();
+    manualEnabled.and(x).and(b.negate()).whileTrue(wrist.clockwise());
+    manualEnabled.and(b).and(x.negate()).whileTrue(wrist.counterClockwise());
 
     manual.whileTrue(
         arm.manual(
@@ -75,11 +84,13 @@ public class RobotContainer implements AutoCloseable {
   public void stopMechanisms() {
     arm.stop();
     elevator.stop();
+    wrist.stop();
   }
 
   @Override
   public void close() {
     arm.close();
     elevator.close();
+    wrist.close();
   }
 }

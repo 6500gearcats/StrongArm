@@ -13,6 +13,7 @@ import frc.robot.subsystems.Arm;
 import frc.robot.subsystems.Elevator;
 import frc.robot.subsystems.ElevatorIO;
 import frc.robot.subsystems.FakeArmIO;
+import frc.robot.subsystems.Wrist;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class RobotContainerTest extends RobotTestBase {
   private FakeArmIO io;
-  private final RecordingElevatorIO elevatorIO = new RecordingElevatorIO();
+  private final RecordingMotorIO elevatorIO = new RecordingMotorIO();
+  private final RecordingMotorIO wristIO = new RecordingMotorIO();
   private Elevator elevator;
   private RobotContainer container;
   private XboxControllerSim controllerSim;
@@ -36,7 +38,7 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setPOVCount(1);
     controllerSim.notifyNewData();
     elevator = new Elevator(elevatorIO);
-    container = new RobotContainer(new Arm(io, -1, 1), elevator, controller);
+    container = new RobotContainer(new Arm(io, -1, 1), elevator, new Wrist(wristIO), controller);
     ticks(2);
   }
 
@@ -121,6 +123,7 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setRawButton(button, true);
     ticks(12);
     assertTrue(io.output * sign > 0);
+    assertEquals(0.0, wristIO.volts);
     controllerSim.setRawButton(button, false);
     ticks(2);
     assertEquals(0.0, io.output);
@@ -148,15 +151,45 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setLeftBumperButton(true);
     controllerSim.setLeftY(-1);
     controllerSim.setRightY(1);
+    controllerSim.setXButton(true);
     ticks(4);
     assertEquals(ArmControl.MANUAL_MAX_VOLTS, io.output);
     assertEquals(-4.0, elevatorIO.volts);
+    assertEquals(4.0, wristIO.volts);
     controllerSim.setAxisCount(0);
     controllerSim.setButtonCount(0);
     controllerSim.setPOVCount(0);
     ticks(2);
     assertEquals(0.0, io.output);
     assertEquals(0.0, elevatorIO.volts);
+    assertEquals(0.0, wristIO.volts);
+  }
+
+  @Test
+  void wristJogsWhileOneButtonIsHeldAndStopsForConflictsOrRelease() {
+    controllerSim.setXButton(true);
+    ticks(2);
+    assertEquals(4.0, wristIO.volts);
+    controllerSim.setBButton(true);
+    ticks(1);
+    assertEquals(0.0, wristIO.volts);
+    controllerSim.setXButton(false);
+    ticks(2);
+    assertEquals(-4.0, wristIO.volts);
+    controllerSim.setBButton(false);
+    ticks(1);
+    assertEquals(0.0, wristIO.volts);
+  }
+
+  @Test
+  void rightBumperTransfersHeldXFromWristToPivotSysId() {
+    controllerSim.setXButton(true);
+    ticks(2);
+    assertEquals(4.0, wristIO.volts);
+    controllerSim.setRightBumperButton(true);
+    ticks(4);
+    assertEquals(0.0, wristIO.volts);
+    assertEquals(-ArmControl.SYSID_STEP_VOLTS, io.output);
   }
 
   @ParameterizedTest
@@ -219,7 +252,25 @@ class RobotContainerTest extends RobotTestBase {
     assertEquals(31.625, SmartDashboard.getNumber("Elevator/MotorRotations", Double.NaN));
   }
 
-  private static class RecordingElevatorIO implements ElevatorIO {
+  @Test
+  void wristStopsOutsideTeleopAndReportsMotorTurnsWhileDisabled() {
+    controllerSim.setBButton(true);
+    ticks(2);
+    assertEquals(-4.0, wristIO.volts);
+    DriverStationSim.setAutonomous(true);
+    ticks(1);
+    assertEquals(0.0, wristIO.volts);
+    DriverStationSim.setAutonomous(false);
+    ticks(2);
+    assertEquals(-4.0, wristIO.volts);
+    DriverStationSim.setEnabled(false);
+    wristIO.rotations = -8.75;
+    ticks(2);
+    assertEquals(0.0, wristIO.volts);
+    assertEquals(-8.75, SmartDashboard.getNumber("Wrist/MotorRotations", Double.NaN));
+  }
+
+  private static class RecordingMotorIO implements ElevatorIO {
     double volts;
     double rotations;
 

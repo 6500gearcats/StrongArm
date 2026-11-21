@@ -25,6 +25,15 @@ public final class Constants {
     }
   }
 
+  public static final class WristConfig {
+    public static final int MOTOR_CAN_ID = 15;
+    public static final double MANUAL_VOLTS = 4.0;
+    public static final boolean MOTOR_CLOCKWISE_POSITIVE = true;
+
+    private WristConfig() {
+    }
+  }
+
   public static final class ArmControl {
     public static final double MANUAL_MAX_VOLTS = 4.0;
     public static final double POSITION_NUDGE_RADIANS = Math.toRadians(30);

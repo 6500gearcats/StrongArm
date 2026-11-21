@@ -1,9 +1,9 @@
 # StrongArm
 
-GearCats 6500's Java training robot has a Kraken-driven arm pivot with a 1:1 CANcoder
-and a telescoping extension driven by a Kraken X44. The pivot supports manual control,
-position moves, and system identification (SysId). The extension supports manual voltage
-control and reports motor rotations for calibration.
+GearCats 6500's Java training robot has a Kraken-driven arm pivot with a 1:1 CANcoder,
+a telescoping extension, and a rotating wrist. The extension and wrist each use a Kraken
+X44 and report motor rotations. The pivot supports manual control, position moves, and
+system identification (SysId).
 
 The project uses WPILib / GradleRIO **2026.2.1**, Java **17**, Gradle **8.11**, and Phoenix
 **26.1.0**. The included wrapper downloads Gradle when necessary. Install the 2026 WPILib tools
@@ -65,6 +65,8 @@ and wait for **Java: Ready** before running **WPILib: Simulate Robot Code**.
 | Hold | Action |
 | --- | --- |
 | Right stick Y alone | Extend up to +4 V or retract down to −4 V. Center commands 0 V. |
+| X | Rotate the wrist clockwise at +4 V |
+| B | Rotate the wrist counterclockwise at −4 V |
 | Left bumper + left stick Y | Manual jog; stick up raises the arm |
 | Left bumper + tap Y | Raise the position target by 5° |
 | Left bumper + tap A | Lower the position target by 5° |
@@ -78,12 +80,22 @@ The right stick uses a 0.10 deadband, then scales linearly to full voltage. It w
 the left stick controls the pivot. Holding the right bumper stops the extension for pivot
 SysId. Disconnecting the controller or leaving enabled teleop also stops elevator output.
 
-**Extension calibration.** Start with the extension between its mechanical stops. Briefly
-jog the right stick at low output in each direction. If up retracts, reverse
-`ElevatorConfig.MOTOR_CLOCKWISE_POSITIVE` and verify again. Watch
-`Elevator/MotorRotations` on SmartDashboard, including while disabled. Record the signed
-motor turns at each endpoint in the same power session. This version has no calibrated
-extension limits, so approach each endpoint slowly and release the stick before binding.
+The wrist uses CAN ID 15 on the roboRIO bus. Hold exactly one of X or B to rotate it.
+Holding both buttons or releasing both stops the wrist. The right bumper reserves X and B
+for pivot SysId and stops the wrist. SmartDashboard shows signed motor turns since program
+startup at `Wrist/MotorRotations`. Briefly tap X to verify clockwise motion on the installed
+wrist. If reversed, change `WristConfig.MOTOR_CLOCKWISE_POSITIVE`.
+
+**Extension calibration.** Fully retract the extension before starting or restarting the
+robot program. At startup the Talon FX sets its motor position to zero. Confirm that
+`Elevator/MotorRotations` reads 0 on SmartDashboard while disabled. Disabling and
+re-enabling preserves this reference.
+
+Briefly jog the right stick up at low output to verify extension. If the motor drives
+toward the retracted stop, release the stick and reverse
+`ElevatorConfig.MOTOR_CLOCKWISE_POSITIVE`. Record the signed motor turns at full extension
+and check that the reading returns near zero when retracted. Approach each endpoint
+slowly and release the stick before binding, since travel limits are still uncalibrated.
 
 Keep holding left bumper during a pivot position move. Once the motion profile finishes and the
 arm is within 1° of the target and moving at 5°/s or less, motor output stops and
@@ -118,6 +130,7 @@ Main -> Robot -> CommandScheduler
           +-> RobotContainer: controller bindings
                     |
                     +-> Elevator -> ElevatorIO (Kraken X44 or simulated rotor)
+                    +-> Wrist -> KrakenIO (Kraken X44 or simulated rotor)
                     +-> Arm: pivot commands, limits, SysId, telemetry
                           |
                           +-> ArmIO
@@ -126,7 +139,7 @@ Main -> Robot -> CommandScheduler
 ```
 
 - `Robot` starts WPILib/Driver Station logging and runs the scheduler every **20 ms**. Mode
-  transitions cancel commands and stop both motors.
+  transitions cancel commands and stop all three motors.
 - `Arm` owns the manual command, `sysIdQuasistatic(Direction)`, and `sysIdDynamic(Direction)`.
   Both control paths use the same voltage checks. The idle command continuously requests zero.
 - `ArmIO.Inputs` contains measured angle, angular velocity, motor voltage, current, sample age,
