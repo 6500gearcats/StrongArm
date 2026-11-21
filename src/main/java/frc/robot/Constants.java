@@ -27,7 +27,7 @@ public final class Constants {
 
   public static final class WristConfig {
     public static final int MOTOR_CAN_ID = 15;
-    public static final double MANUAL_VOLTS = 4.0;
+    public static final double MANUAL_VOLTS = 0.5;
     public static final boolean MOTOR_CLOCKWISE_POSITIVE = true;
 
     private WristConfig() {
@@ -44,17 +44,17 @@ public final class Constants {
     public static final double POSITION_REFERENCE_TOLERANCE_RADIANS = Math.toRadians(0.1);
     public static final double POSITION_REFERENCE_SETTLE_SPEED_RADIANS_PER_SECOND = Math.toRadians(0.5);
     // SysId Arm analysis in radians, with Default Position feedback gains.
-    public static final double POSITION_KS = 0.3036;
+    public static final double POSITION_KS = 0.72822;
     public static final double POSITION_KG = 0.72807;
-    public static final double POSITION_KV = 0.16686;
-    public static final double POSITION_KA = 0.42367;
-    public static final double POSITION_KP = 3.8754;
-    public static final double POSITION_KD = 0.2667;
+    public static final double POSITION_KV = 1.233;
+    public static final double POSITION_KA = 2.3222;
+    public static final double POSITION_KP = 1.8754;
+    public static final double POSITION_KD = 0.0;
     public static final double GRAVITY_ANGLE_OFFSET_RADIANS = -0.077427;
     public static final double MAX_OUTPUT_VOLTS = 12.0;
     public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.35;
     public static final double SYSID_STEP_VOLTS = 1.1;
-    public static final double SYSID_TIMEOUT_SECONDS = 5.0;
+    public static final double SYSID_TIMEOUT_SECONDS = 7.0;
     public static final double MAX_FEEDBACK_AGE_SECONDS = 0.10;
 
     private ArmControl() {
