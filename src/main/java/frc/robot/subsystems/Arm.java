@@ -19,6 +19,7 @@ import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj.sysid.SysIdRoutineLog;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import edu.wpi.first.wpilibj2.command.FunctionalCommand;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
@@ -27,12 +28,17 @@ import frc.robot.Constants.ArmHardware;
 import frc.robot.Constants.ArmSimulation;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
+import java.util.function.IntSupplier;
 
 /**
  * Pivot manual control, shared output checks, and characterization.
  */
 public class Arm extends SubsystemBase implements AutoCloseable {
   private final ArmIO io;
+  private final ArmTuning tuning;
+  private ArmIO.TuningSettings appliedSettings;
+  private boolean tuningActive;
+  private boolean tuningFailed;
   private final ArmIO.Inputs inputs = new ArmIO.Inputs();
   private final double minAngleRadians;
   private final double maxAngleRadians;
@@ -66,6 +72,7 @@ public class Arm extends SubsystemBase implements AutoCloseable {
    */
   public Arm(ArmIO io, double minAngleRadians, double maxAngleRadians) {
     this.io = io;
+    tuning = new ArmTuning(RobotBase.isReal() ? ArmControl.POSITION_KP : ArmSimulation.POSITION_KP);
     this.minAngleRadians = minAngleRadians;
     this.maxAngleRadians = maxAngleRadians;
     sysId = new SysIdRoutine(
@@ -99,6 +106,9 @@ public class Arm extends SubsystemBase implements AutoCloseable {
   @Override
   public void periodic() {
     io.updateInputs(inputs);
+    if (validLimits()) {
+      tuning.readEdits(Math.toDegrees(minAngleRadians), Math.toDegrees(maxAngleRadians));
+    }
     // Stop here too: a sensor fault or mode change must not depend on a command
     // executing.
     if (!isControlEnabled() || directionBlocked(requestedVolts)) {
@@ -130,6 +140,8 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     SmartDashboard.putNumber("Arm/TargetDegrees", Math.toDegrees(targetAngleRadians));
     SmartDashboard.putNumber("Arm/PositionSetpointDegrees", Math.toDegrees(
         positionMoveActive ? inputs.positionSetpointRadians : targetAngleRadians));
+    SmartDashboard.putNumber("Arm/PositionSetpointVelocityDegPerSec",
+        Math.toDegrees(inputs.positionSetpointVelocityRadiansPerSecond));
     if (Double.isFinite(inputs.angleRadians)) {
       drawing.setAngle(Math.toDegrees(inputs.angleRadians));
     }
@@ -274,6 +286,68 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     positionMoveActive = false;
   }
 
+  public boolean tuningActive() {
+    return tuningActive;
+  }
+
+  /** Keeps Motion Magic engaged at the settled target until the session ends. */
+  public Command liveTune(BooleanSupplier connected, IntSupplier pov) {
+    return new FunctionalCommand(
+        () -> {
+          stop();
+          clearPositionTarget();
+          outputBlocked = false;
+          tuningFailed = false;
+          tuningActive = true;
+          tuning.begin(pov.getAsInt());
+        },
+        () -> runTuning(connected.getAsBoolean(), pov.getAsInt()),
+        interrupted -> endTuning(),
+        () -> tuningFailed, this)
+        .onlyIf(() -> positionHoldAvailable() && connected.getAsBoolean())
+        .withName("Arm Live Tuning");
+  }
+
+  private void runTuning(boolean connected, int pov) {
+    if (!positionHoldAvailable() || !connected) {
+      failTuning("Stopped: teleop, controller, or pivot feedback unavailable");
+      return;
+    }
+    ArmIO.TuningSettings settings = tuning.settings();
+    if (!settings.equals(appliedSettings)) {
+      if (!io.configureTuning(settings)) {
+        failTuning("Stopped: controller rejected tuning configuration");
+        return;
+      }
+      appliedSettings = settings;
+    }
+    targetAngleRadians = MathUtil.clamp(tuning.targetRadians(pov), minAngleRadians, maxAngleRadians);
+    positionMoveActive = io.setPosition(targetAngleRadians);
+    if (!positionMoveActive) {
+      failTuning("Stopped: position request failed");
+    }
+  }
+
+  private void endTuning() {
+    stop();
+    clearPositionTarget();
+    tuningActive = false;
+    tuning.setActive(false);
+    if (!io.restoreNormalProfile()) {
+      tuning.status("Stopped: normal profile restore failed; hardware output locked");
+    } else if (!tuningFailed) {
+      tuning.status("Stopped");
+    }
+    appliedSettings = null;
+  }
+
+  private void failTuning(String reason) {
+    stop();
+    tuningFailed = true;
+    outputBlocked = true;
+    tuning.status(reason);
+  }
+
   public Command sysIdQuasistatic(Direction direction) {
     return guardSysId(sysId.quasistatic(direction), direction);
   }
@@ -295,6 +369,7 @@ public class Arm extends SubsystemBase implements AutoCloseable {
   public void close() {
     stop();
     CommandScheduler.getInstance().unregisterSubsystem(this);
+    tuning.close();
     io.close();
     configurationAlert.close();
     feedbackAlert.close();

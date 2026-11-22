@@ -1,6 +1,8 @@
 package frc.robot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.wpi.first.wpilibj.simulation.DriverStationSim;
@@ -47,6 +49,139 @@ class RobotContainerTest extends RobotTestBase {
   void closeContainer() {
     CommandScheduler.getInstance().cancelAll();
     container.close();
+  }
+
+  private static final String TUNE = "Arm/Tuning/";
+
+  private void tapStart() {
+    controllerSim.setStartButton(true);
+    ticks(2);
+    controllerSim.setStartButton(false);
+    ticks(2);
+  }
+
+  @Test
+  void tuningTogglesAndAppliesOnlyChangedSettings() {
+    SmartDashboard.putNumber(TUNE + "kG", 0.46);
+    ticks(2);
+    assertNull(io.tuning);
+    tapStart();
+    assertTrue(SmartDashboard.getBoolean(TUNE + "Active", false));
+    assertEquals(0.46, io.tuning.kG());
+    assertEquals(0, io.positionTarget);
+    ticks(20);
+    assertEquals(1, io.configurationWrites);
+    SmartDashboard.putNumber(TUNE + "kP", 2.5);
+    SmartDashboard.putNumber(TUNE + "kD", 0.1);
+    SmartDashboard.putNumber(TUNE + "kV", 0.2);
+    SmartDashboard.putNumber(TUNE + "MaxVelocityDegPerSec", 25);
+    SmartDashboard.putNumber(TUNE + "MaxAccelerationDegPerSec2", 50);
+    ticks(2);
+    assertEquals(2, io.configurationWrites);
+    assertEquals(2.5, io.tuning.kP());
+    assertEquals(0.1, io.tuning.kD());
+    assertEquals(0.2, io.tuning.kV());
+    assertEquals(Math.toRadians(25), io.tuning.maxVelocity());
+    assertEquals(Math.toRadians(50), io.tuning.maxAcceleration());
+    SmartDashboard.putNumber(TUNE + "kP", Double.NaN);
+    SmartDashboard.putNumber(TUNE + "MaxVelocityDegPerSec", 0);
+    SmartDashboard.putNumber(TUNE + "TargetDegrees", 200);
+    ticks(2);
+    assertEquals(1, io.positionTarget, 1e-9);
+    assertEquals(25, SmartDashboard.getNumber(TUNE + "MaxVelocityDegPerSec", -1));
+    assertEquals(2.5, io.tuning.kP());
+    assertEquals(2, io.configurationWrites);
+    tapStart();
+    assertNull(io.tuning);
+    assertFalse(SmartDashboard.getBoolean(TUNE + "Active", true));
+    assertEquals(0, io.output);
+    tapStart();
+    assertEquals(0, io.positionTarget);
+    assertEquals(2.5, io.tuning.kP());
+  }
+
+  @Test
+  void tuningExcludesOtherControlsAndRestoresTheirBindings() {
+    controllerSim.setLeftBumperButton(true);
+    controllerSim.setLeftY(-1);
+    controllerSim.setRightY(-1);
+    controllerSim.setXButton(true);
+    ticks(3);
+    tapStart();
+    assertEquals(0, io.positionTarget);
+    assertEquals(0, wristIO.volts);
+    assertEquals(0, elevatorIO.volts);
+    controllerSim.setLeftBumperButton(false);
+    controllerSim.setRightBumperButton(true);
+    ticks(3);
+    assertEquals(0, io.positionTarget);
+    tapStart();
+    assertEquals(-ArmControl.SYSID_STEP_VOLTS, io.output);
+  }
+
+  @ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"disable", "disconnect", "feedback", "config", "request"})
+  void faultOrInterruptionRequiresFreshStart(String cause) {
+    controllerSim.setStartButton(true);
+    ticks(3);
+    assertTrue(SmartDashboard.getBoolean(TUNE + "Active", false));
+    switch (cause) {
+      case "disable" -> DriverStationSim.setEnabled(false);
+      case "disconnect" -> {
+        controllerSim.setButtonCount(0);
+        controllerSim.setAxisCount(0);
+        controllerSim.setPOVCount(0);
+      }
+      case "feedback" -> io.age = 1;
+      case "config" -> {
+        io.acceptsTuning = false;
+        SmartDashboard.putNumber(TUNE + "kP", 6);
+      }
+      case "request" -> io.acceptsPosition = false;
+    }
+    ticks(3);
+    assertNull(io.tuning);
+    assertFalse(SmartDashboard.getBoolean(TUNE + "Active", true));
+    assertEquals(0, io.output);
+    io.age = 0;
+    io.acceptsTuning = true;
+    io.acceptsPosition = true;
+    DriverStationSim.setEnabled(true);
+    controllerSim.setButtonCount(10);
+    controllerSim.setAxisCount(6);
+    controllerSim.setPOVCount(1);
+    controllerSim.setStartButton(true);
+    ticks(3);
+    assertFalse(SmartDashboard.getBoolean(TUNE + "Active", true));
+    controllerSim.setStartButton(false);
+    ticks(2);
+    tapStart();
+    assertTrue(SmartDashboard.getBoolean(TUNE + "Active", false));
+  }
+
+  @Test
+  void dpadAndSubmittedTargetSelectAndCancelAlternation() {
+    tapStart();
+    SmartDashboard.putNumber(TUNE + "PresetADegrees", -8);
+    SmartDashboard.putNumber(TUNE + "PresetBDegrees", 12);
+    controllerSim.setPOV(90);
+    ticks(2);
+    assertEquals(Math.toRadians(-8), io.positionTarget);
+    ticks(251);
+    assertEquals(Math.toRadians(12), io.positionTarget);
+    SmartDashboard.putNumber(TUNE + "TargetDegrees", 7);
+    ticks(252);
+    assertEquals(Math.toRadians(7), io.positionTarget);
+    assertFalse(SmartDashboard.getBoolean(TUNE + "Alternating", true));
+    controllerSim.setPOV(270);
+    ticks(1);
+    assertEquals(0, io.positionTarget);
+    controllerSim.setPOV(0);
+    ticks(1);
+    assertEquals(Math.toRadians(12), io.positionTarget);
+    controllerSim.setPOV(180);
+    ticks(1);
+    assertEquals(Math.toRadians(-8), io.positionTarget);
   }
 
   @Test

@@ -12,6 +12,23 @@ public class FakeArmIO implements ArmIO {
   public boolean configured = true;
   public boolean connected = true;
 
+  public TuningSettings tuning;
+  public int configurationWrites;
+  public boolean acceptsTuning = true;
+
+  @Override
+  public boolean configureTuning(TuningSettings settings) {
+    configurationWrites++;
+    tuning = settings;
+    return acceptsTuning;
+  }
+
+  @Override
+  public boolean restoreNormalProfile() {
+    tuning = null;
+    return true;
+  }
+
   @Override
   public void updateInputs(Inputs inputs) {
     inputs.angleRadians = angle;

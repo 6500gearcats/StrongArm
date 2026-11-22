@@ -54,7 +54,7 @@ public final class Constants {
     public static final double POSITION_KP = 0.8754;
     public static final double POSITION_KD = 0.0;
     public static final double GRAVITY_ANGLE_OFFSET_RADIANS = -0.077427;
-    public static final double MAX_OUTPUT_VOLTS = 12.00
+    public static final double MAX_OUTPUT_VOLTS = 12.00;
     public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.75;
     public static final double SYSID_STEP_VOLTS = 2.0;
     public static final double SYSID_TIMEOUT_SECONDS = 5.0;

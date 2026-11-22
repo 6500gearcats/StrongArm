@@ -3,6 +3,8 @@ package frc.robot;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.XboxController.Button;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
@@ -12,6 +14,7 @@ import frc.robot.subsystems.Wrist;
 
 /** Controller bindings for the pivot, extension, and wrist. */
 public class RobotContainer implements AutoCloseable {
+  private boolean startReleasedInTeleop;
   private final Arm arm;
   private final Elevator elevator;
   private final Wrist wrist;
@@ -34,12 +37,33 @@ public class RobotContainer implements AutoCloseable {
   private void configureBindings() {
     Trigger teleop =
         new Trigger(() -> DriverStation.isTeleopEnabled() && controller.isConnected());
+    Command tune = arm.liveTune(controller::isConnected, controller.getHID()::getPOV);
+    CommandScheduler.getInstance().getDefaultButtonLoop().bind(() -> {
+      if (!teleop.getAsBoolean()) {
+        startReleasedInTeleop = false;
+        if (tune.isScheduled()) {
+          tune.cancel();
+        }
+        return;
+      }
+      if (!controller.getHID().getStartButton()) {
+        startReleasedInTeleop = true;
+      } else if (startReleasedInTeleop) {
+        startReleasedInTeleop = false;
+        if (tune.isScheduled()) {
+          tune.cancel();
+        } else {
+          CommandScheduler.getInstance().schedule(tune);
+        }
+      }
+    });
+    Trigger normal = teleop.and(() -> !arm.tuningActive());
     Trigger manual =
-        teleop.and(controller.leftBumper()).and(controller.rightBumper().negate());
+        normal.and(controller.leftBumper()).and(controller.rightBumper().negate());
     Trigger characterize =
-        teleop.and(controller.rightBumper()).and(controller.leftBumper().negate());
+        normal.and(controller.rightBumper()).and(controller.leftBumper().negate());
 
-    Trigger manualEnabled = teleop.and(controller.rightBumper().negate());
+    Trigger manualEnabled = normal.and(controller.rightBumper().negate());
     elevator.setDefaultCommand(elevator.manual(() -> manualEnabled.getAsBoolean()
         ? -MathUtil.applyDeadband(controller.getRightY(), Constants.Operator.STICK_DEADBAND)
         : 0.0));

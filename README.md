@@ -60,6 +60,13 @@ Its entry must be removed from the affected Java workspace cache with that VS Co
 closed; back up the cache preferences before repairing them. Once repaired, reopen the project
 and wait for **Java: Ready** before running **WPILib: Simulate Robot Code**.
 
+## Live pivot tuning in Elastic
+
+Follow the [pivot tuning guide](ARM_TUNING.md) to tune kG, kP, kD, and kV live.
+Open [arm-tuning.json](arm-tuning.json) in Elastic, enable
+teleop, and tap **Start** to hold 0°. Tap **Start** again to stop and restore
+normal controls.
+
 ## Controls
 
 | Hold | Action |

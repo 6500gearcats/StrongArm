@@ -27,11 +27,29 @@ public class ArmIOSim implements ArmIO {
   private double requestedVolts;
   private final PIDController positionController = new PIDController(
       ArmSimulation.POSITION_KP, ArmSimulation.POSITION_KI, 0, Constants.LOOP_PERIOD_SECONDS);
-  private final TrapezoidProfile positionProfile = new TrapezoidProfile(
+  private final TrapezoidProfile normalProfile = new TrapezoidProfile(
       new TrapezoidProfile.Constraints(
           ArmControl.POSITION_MAX_VELOCITY_RADIANS_PER_SECOND,
           ArmControl.POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED));
+  private TrapezoidProfile positionProfile = normalProfile;
+  private TuningSettings tuning;
   private TrapezoidProfile.State positionSetpoint;
+
+  @Override
+  public boolean configureTuning(TuningSettings settings) {
+    tuning = settings;
+    positionProfile = new TrapezoidProfile(new TrapezoidProfile.Constraints(
+        settings.maxVelocity(), settings.maxAcceleration()));
+    return true;
+  }
+
+  @Override
+  public boolean restoreNormalProfile() {
+    tuning = null;
+    positionProfile = normalProfile;
+    positionController.reset();
+    return true;
+  }
 
   @Override
   public void updateInputs(Inputs inputs) {
@@ -73,7 +91,14 @@ public class ArmIOSim implements ArmIO {
     }
     positionSetpoint = positionProfile.calculate(Constants.LOOP_PERIOD_SECONDS, positionSetpoint,
         new TrapezoidProfile.State(angleRadians, 0));
-    double volts = positionController.calculate(measuredAngle, positionSetpoint.position);
+    double volts;
+    if (tuning == null) {
+      volts = positionController.calculate(measuredAngle, positionSetpoint.position);
+    } else {
+      volts = tuning.kP() * (positionSetpoint.position - measuredAngle)
+          + tuning.kD() * (positionSetpoint.velocity - model.getVelocityRadPerSec())
+          + tuning.kG() * Math.cos(measuredAngle) + tuning.kV() * positionSetpoint.velocity;
+    }
     if ((volts > 0 && measuredAngle >= ArmSimulation.MAX_ANGLE_RADIANS)
         || (volts < 0 && measuredAngle <= ArmSimulation.MIN_ANGLE_RADIANS)) {
       positionController.reset();

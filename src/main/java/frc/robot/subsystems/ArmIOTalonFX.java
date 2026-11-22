@@ -8,6 +8,8 @@ import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.configs.Slot1Configs;
+import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.CANcoder;
@@ -96,7 +98,7 @@ public class ArmIOTalonFX implements ArmIO {
     motorConfig.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.RemoteCANcoder;
     motorConfig.Feedback.FeedbackRemoteSensorID = ArmHardware.CANCODER_CAN_ID;
     motorConfig.Feedback.SensorToMechanismRatio = 1.0;
-    motorConfig.Feedback.RotorToSensorRatio = ArmHardware.MOTOR_ROTATIONS_PER_ARM_ROTATION;
+//    motorConfig.Feedback.RotorToSensorRatio = ArmHardware.MOTOR_ROTATIONS_PER_ARM_ROTATION;
     // SysId fit radians, but Phoenix's position loop uses mechanism rotations.
     motorConfig.Slot0.kP = ArmControl.POSITION_KP * RADIANS_PER_ROTATION;
     motorConfig.Slot0.kD = ArmControl.POSITION_KD * RADIANS_PER_ROTATION;
@@ -200,6 +202,40 @@ public class ArmIOTalonFX implements ArmIO {
     } else {
       motor.stopMotor();
     }
+  }
+
+  @Override
+  public boolean configureTuning(TuningSettings settings) {
+    if (!configured) {
+      return false;
+    }
+    var slot = new Slot1Configs();
+    slot.GravityType = GravityTypeValue.Arm_Cosine;
+    slot.kP = settings.kP() * RADIANS_PER_ROTATION;
+    slot.kD = settings.kD() * RADIANS_PER_ROTATION;
+    slot.kV = settings.kV() * RADIANS_PER_ROTATION;
+    slot.kG = settings.kG();
+    if (!configurationSucceeded(motor.getConfigurator().apply(slot), "Tuning slot")
+        || !applyProfile(settings.maxVelocity(), settings.maxAcceleration())) {
+      return false;
+    }
+    positionRequest.withSlot(1);
+    return true;
+  }
+
+  private boolean applyProfile(double velocity, double acceleration) {
+    var profile = new MotionMagicConfigs();
+    profile.MotionMagicCruiseVelocity = velocity / RADIANS_PER_ROTATION;
+    profile.MotionMagicAcceleration = acceleration / RADIANS_PER_ROTATION;
+    return configurationSucceeded(motor.getConfigurator().apply(profile), "Motion Magic profile");
+  }
+
+  @Override
+  public boolean restoreNormalProfile() {
+    positionRequest.withSlot(0);
+    configured = configured && applyProfile(ArmControl.POSITION_MAX_VELOCITY_RADIANS_PER_SECOND,
+        ArmControl.POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED);
+    return configured;
   }
 
   @Override
