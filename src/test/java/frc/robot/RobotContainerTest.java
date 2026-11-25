@@ -206,20 +206,22 @@ class RobotContainerTest extends RobotTestBase {
   }
 
   @Test
-  void manualButtonsNudgeOncePerPressAndCancelOnDeadmanRelease() {
+  void manualButtonsNudgeOncePerPressAndHoldAfterBothButtonsRelease() {
     io.angle = Math.toRadians(20);
+    double raisedTarget = io.angle + ArmControl.POSITION_NUDGE_RADIANS;
     controllerSim.setLeftBumperButton(true);
     controllerSim.setYButton(true);
     ticks(10);
-    assertEquals(25, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
-    assertEquals(Math.toRadians(25), io.positionTarget, 1e-9);
+    assertEquals(raisedTarget, io.positionTarget, 1e-9);
 
     controllerSim.setYButton(false);
+    controllerSim.setLeftBumperButton(false);
     io.angle = Math.toRadians(23);
     ticks(3);
-    assertEquals(25, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
-    assertEquals(Math.toRadians(25), io.positionTarget, 1e-9);
+    assertEquals(Math.toDegrees(raisedTarget), SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
+    assertEquals(raisedTarget, io.positionTarget, 1e-9);
 
+    controllerSim.setLeftBumperButton(true);
     controllerSim.setAButton(true);
     ticks(50);
     assertEquals(20, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
@@ -227,6 +229,17 @@ class RobotContainerTest extends RobotTestBase {
     assertEquals(Math.toRadians(20), io.positionTarget, 1e-9);
 
     controllerSim.setAButton(false);
+    controllerSim.setLeftBumperButton(false);
+    io.angle = Math.toRadians(20);
+    ticks(10);
+    assertEquals(Math.toRadians(20), io.positionTarget, 1e-9);
+    assertTrue(SmartDashboard.getBoolean("Arm/PositionMoveActive", false));
+
+    controllerSim.setLeftBumperButton(true);
+    controllerSim.setLeftY(-1);
+    ticks(2);
+    assertEquals(ArmControl.MANUAL_MAX_VOLTS, io.output);
+    assertTrue(Double.isNaN(io.positionTarget));
     controllerSim.setLeftBumperButton(false);
     ticks(2);
     assertEquals(0.0, io.output);
@@ -239,7 +252,9 @@ class RobotContainerTest extends RobotTestBase {
     controllerSim.setLeftBumperButton(true);
     controllerSim.setYButton(true);
     ticks(3);
-    assertEquals(Math.toRadians(5), io.positionTarget, 1e-9);
+    assertEquals(ArmControl.POSITION_NUDGE_RADIANS, io.positionTarget, 1e-9);
+    controllerSim.setYButton(false);
+    controllerSim.setLeftBumperButton(false);
 
     io.age = ArmControl.MAX_FEEDBACK_AGE_SECONDS + 0.01;
     ticks(2);
@@ -250,6 +265,50 @@ class RobotContainerTest extends RobotTestBase {
     assertEquals(0.0, io.output);
     assertTrue(Double.isNaN(io.positionTarget));
     assertTrue(Double.isNaN(SmartDashboard.getNumber("Arm/TargetDegrees", 0)));
+  }
+
+  @ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"disable", "disconnect", "sysid", "tuning"})
+  void interruptionClearsReleasedPositionHold(String cause) {
+    controllerSim.setLeftBumperButton(true);
+    controllerSim.setYButton(true);
+    ticks(3);
+    controllerSim.setYButton(false);
+    controllerSim.setLeftBumperButton(false);
+    ticks(2);
+    assertEquals(ArmControl.POSITION_NUDGE_RADIANS, io.positionTarget, 1e-9);
+
+    switch (cause) {
+      case "disable" -> DriverStationSim.setEnabled(false);
+      case "disconnect" -> {
+        controllerSim.setButtonCount(0);
+        controllerSim.setAxisCount(0);
+        controllerSim.setPOVCount(0);
+      }
+      case "sysid" -> {
+        controllerSim.setRightBumperButton(true);
+        controllerSim.setBButton(true);
+      }
+      case "tuning" -> tapStart();
+    }
+    ticks(4);
+    if (cause.equals("tuning")) {
+      assertEquals(0, io.positionTarget);
+      tapStart();
+    } else {
+      assertTrue(Double.isNaN(io.positionTarget));
+      assertEquals(cause.equals("sysid") ? ArmControl.SYSID_STEP_VOLTS : 0, io.output);
+    }
+
+    DriverStationSim.setEnabled(true);
+    controllerSim.setButtonCount(10);
+    controllerSim.setAxisCount(6);
+    controllerSim.setPOVCount(1);
+    controllerSim.setRightBumperButton(false);
+    controllerSim.setBButton(false);
+    ticks(4);
+    assertTrue(Double.isNaN(io.positionTarget));
+    assertEquals(0, io.output);
   }
 
   @ParameterizedTest

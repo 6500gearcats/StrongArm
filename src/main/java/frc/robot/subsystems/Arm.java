@@ -197,10 +197,16 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     return manual(demand, () -> false, () -> false);
   }
 
-  /** A face button tap adjusts the target, then motor output stops once the arm settles. */
+  /** A face button tap adjusts the target, and closed-loop control holds it. */
   public Command manual(DoubleSupplier demand, BooleanSupplier up, BooleanSupplier down) {
+    return manual(() -> true, demand, up, down);
+  }
+
+  public Command manual(BooleanSupplier enabled, DoubleSupplier demand,
+      BooleanSupplier up, BooleanSupplier down) {
     return runEnd(
-        () -> runManual(demand.getAsDouble(), up.getAsBoolean(), down.getAsBoolean()),
+        () -> runManual(enabled.getAsBoolean(), demand.getAsDouble(),
+            up.getAsBoolean(), down.getAsBoolean()),
         () -> {
           clearPositionTarget();
           stop();
@@ -219,26 +225,25 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     return isControlEnabled() && minAngleRadians > -Math.PI && maxAngleRadians < Math.PI;
   }
 
-  private void runManual(double demand, boolean up, boolean down) {
+  private void runManual(boolean enabled, double demand, boolean up, boolean down) {
     boolean nudgeUp = up && !upWasPressed && !down;
     boolean nudgeDown = down && !downWasPressed && !up;
     upWasPressed = up;
     downWasPressed = down;
 
-    double manualVolts = MathUtil.clamp(demand, -1, 1) * ArmControl.MANUAL_MAX_VOLTS;
+    double manualVolts = enabled ? MathUtil.clamp(demand, -1, 1) * ArmControl.MANUAL_MAX_VOLTS : 0;
     SmartDashboard.putNumber("Arm/ManualDemand", manualVolts);
     if (manualVolts != 0) {
       clearPositionTarget();
       setVoltage(manualVolts);
       return;
     }
-    if (!positionHoldAvailable()) {
+    if (!enabled || !positionHoldAvailable()) {
       clearPositionTarget();
       stop();
       return;
     }
 
-    boolean targetChanged = false;
     if (nudgeUp || nudgeDown) {
       if (!positionMoveActive
           && (inputs.angleRadians < minAngleRadians || inputs.angleRadians > maxAngleRadians)) {
@@ -248,33 +253,16 @@ public class Arm extends SubsystemBase implements AutoCloseable {
       double previousTarget = Double.isNaN(targetAngleRadians)
           ? inputs.angleRadians : targetAngleRadians;
       double step = nudgeUp ? ArmControl.POSITION_NUDGE_RADIANS : -ArmControl.POSITION_NUDGE_RADIANS;
-      double nextTarget = MathUtil.clamp(previousTarget + step, minAngleRadians, maxAngleRadians);
-      if (nextTarget != previousTarget) {
-        targetAngleRadians = nextTarget;
-        positionMoveActive = true;
-        targetChanged = true;
-      }
+      targetAngleRadians = MathUtil.clamp(previousTarget + step, minAngleRadians, maxAngleRadians);
     }
 
-    if (!positionMoveActive) {
-      stop();
-      return;
-    }
-
-    if (!targetChanged
-        && Math.abs(inputs.positionSetpointRadians - targetAngleRadians)
-            <= ArmControl.POSITION_REFERENCE_TOLERANCE_RADIANS
-        && Math.abs(inputs.positionSetpointVelocityRadiansPerSecond)
-            <= ArmControl.POSITION_REFERENCE_SETTLE_SPEED_RADIANS_PER_SECOND
-        && Math.abs(inputs.angleRadians - targetAngleRadians) <= ArmControl.POSITION_TOLERANCE_RADIANS
-        && Math.abs(inputs.velocityRadiansPerSecond)
-            <= ArmControl.POSITION_SETTLE_SPEED_RADIANS_PER_SECOND) {
-      positionMoveActive = false;
+    if (Double.isNaN(targetAngleRadians)) {
       stop();
       return;
     }
     requestedVolts = 0;
-    if (!io.setPosition(targetAngleRadians)) {
+    positionMoveActive = io.setPosition(targetAngleRadians);
+    if (!positionMoveActive) {
       outputBlocked = true;
       clearPositionTarget();
       stop();

@@ -58,8 +58,6 @@ public class RobotContainer implements AutoCloseable {
       }
     });
     Trigger normal = teleop.and(() -> !arm.tuningActive());
-    Trigger manual =
-        normal.and(controller.leftBumper()).and(controller.rightBumper().negate());
     Trigger characterize =
         normal.and(controller.rightBumper()).and(controller.leftBumper().negate());
 
@@ -73,13 +71,15 @@ public class RobotContainer implements AutoCloseable {
     manualEnabled.and(x).and(b.negate()).whileTrue(wrist.clockwise());
     manualEnabled.and(b).and(x.negate()).whileTrue(wrist.counterClockwise());
 
-    manual.whileTrue(
+    Trigger leftBumper = controller.leftBumper();
+    arm.setDefaultCommand(
         arm.manual(
-            () ->
-                -MathUtil.applyDeadband(
-                    controller.getLeftY(), Constants.Operator.STICK_DEADBAND),
-            controller.getHID()::getYButton,
-            controller.getHID()::getAButton));
+            manualEnabled,
+            () -> leftBumper.getAsBoolean()
+                ? -MathUtil.applyDeadband(controller.getLeftY(), Constants.Operator.STICK_DEADBAND)
+                : 0.0,
+            leftBumper.and(controller.y()),
+            leftBumper.and(controller.a())));
 
     // Exactly one face button must be held. Conflicting buttons stop the current test.
     characterize

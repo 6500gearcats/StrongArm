@@ -86,8 +86,8 @@ the accepted gains as `POSITION_KG`, `POSITION_KP`, `POSITION_KD`, and
 `Math.toRadians(value)` for the two profile limits copied from Elastic.
 StrongArm handles the conversion from radians to Phoenix rotations.
 
-Normal pivot moves use Motion Magic slot 0 and end after settling. When
-transferring gains, verify the normal moves after deploying. Slot 0 also uses
+Normal pivot moves use Motion Magic slot 0 and hold the selected target after
+settling. When transferring gains, verify the normal moves after deploying. Slot 0 also uses
 its configured kS and gravity-angle offset, which were zero during live tuning.
 Confirm the result with representative moves in each direction and recheck
 tracking with the payload and extension positions you expect to run.

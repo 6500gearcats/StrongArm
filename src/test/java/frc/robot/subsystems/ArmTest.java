@@ -52,52 +52,42 @@ class ArmTest extends RobotTestBase {
   void positionNudgeClampsToRealUpperLimit() {
     CommandScheduler.getInstance().cancelAll();
     arm.close();
-    io.angle = Math.toRadians(98);
+    double startAngle = ArmHardware.MAX_ANGLE_RADIANS - Math.toRadians(2);
+    io.angle = startAngle;
     arm = new Arm(io, ArmHardware.MIN_ANGLE_RADIANS, ArmHardware.MAX_ANGLE_RADIANS);
     ticks(1);
-    assertEquals(98, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 1e-9);
+    assertEquals(Math.toDegrees(startAngle),
+        SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 1e-9);
     assertTrue(SmartDashboard.getBoolean("Arm/PositionHoldAvailable", false));
     Command hold = arm.manual(() -> 0, () -> true, () -> false);
     CommandScheduler.getInstance().schedule(hold);
     ticks(4);
     assertTrue(hold.isScheduled());
-    assertEquals(Math.toRadians(100), io.positionTarget, 1e-9);
-    assertEquals(100, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
-    io.angle = Math.toRadians(100);
-    ticks(1);
-    assertEquals(0.0, io.output);
-    assertTrue(Double.isNaN(io.positionTarget));
+    assertEquals(ArmHardware.MAX_ANGLE_RADIANS, io.positionTarget, 1e-9);
+    assertEquals(Math.toDegrees(ArmHardware.MAX_ANGLE_RADIANS),
+        SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
+    io.angle = ArmHardware.MAX_ANGLE_RADIANS;
+    ticks(3);
+    assertEquals(ArmHardware.MAX_ANGLE_RADIANS, io.positionTarget, 1e-9);
   }
 
   @Test
-  void positionMoveStopsOnceSettledAndWaitsForAnotherTap() {
+  void positionMoveKeepsHoldingAfterSettlingAndDisturbance() {
     var up = new AtomicBoolean(true);
     io.angle = Math.toRadians(15);
+    double target = io.angle + ArmControl.POSITION_NUDGE_RADIANS;
     ticks(1);
     CommandScheduler.getInstance().schedule(arm.manual(() -> 0, up::get, () -> false));
-    ticks(35);
-    io.angle = Math.toRadians(20);
-    io.velocity = Math.toRadians(10);
-    ticks(2);
-    assertEquals(Math.toRadians(20), io.positionTarget, 1e-9);
-
-    io.velocity = 0;
-    ticks(2);
-    assertEquals(0.0, io.output);
-    assertTrue(Double.isNaN(io.positionTarget));
-    assertFalse(SmartDashboard.getBoolean("Arm/PositionMoveActive", true));
-
-    io.angle = Math.toRadians(18);
-    ticks(5);
-    assertEquals(0.0, io.output);
-    assertTrue(Double.isNaN(io.positionTarget));
-
+    ticks(3);
     up.set(false);
-    ticks(1);
-    up.set(true);
+    io.angle = target;
     ticks(2);
-    assertEquals(25, SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN), 1e-9);
-    assertEquals(Math.toRadians(25), io.positionTarget, 1e-9);
+    assertEquals(target, io.positionTarget, 1e-9);
+    assertTrue(SmartDashboard.getBoolean("Arm/PositionMoveActive", false));
+
+    io.angle = target - Math.toRadians(2);
+    ticks(5);
+    assertEquals(target, io.positionTarget, 1e-9);
   }
 
   @Test

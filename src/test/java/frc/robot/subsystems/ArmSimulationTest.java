@@ -42,7 +42,7 @@ class ArmSimulationTest extends RobotTestBase {
   }
 
   @Test
-  void positionMoveReachesTargetAndStopsDriving() {
+  void positionMoveHoldsTargetAgainstGravityAfterButtonRelease() {
     var up = new AtomicBoolean(true);
     try (Arm arm = new Arm(new ArmIOSim(),
         ArmSimulation.MIN_ANGLE_RADIANS, ArmSimulation.MAX_ANGLE_RADIANS)) {
@@ -50,12 +50,10 @@ class ArmSimulationTest extends RobotTestBase {
       ticks(3);
       up.set(false);
       double target = SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN);
-      for (int i = 0; i < 250 && SmartDashboard.getBoolean("Arm/PositionMoveActive", true); i++) {
-        ticks(1);
-      }
-      assertFalse(SmartDashboard.getBoolean("Arm/PositionMoveActive", true));
+      ticks(300);
+      assertTrue(SmartDashboard.getBoolean("Arm/PositionMoveActive", false));
       assertEquals(target, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 1.2);
-      assertEquals(0.0, SmartDashboard.getNumber("Arm/RequestedVolts", Double.NaN));
+      assertTrue(SmartDashboard.getNumber("Arm/AppliedVolts", 0.0) > 0);
     }
   }
 

@@ -42,10 +42,6 @@ public final class Constants {
     public static final double POSITION_NUDGE_RADIANS = Math.toRadians(30);
     public static final double POSITION_MAX_VELOCITY_RADIANS_PER_SECOND = Math.toRadians(100);
     public static final double POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED = Math.toRadians(200);
-    public static final double POSITION_TOLERANCE_RADIANS = Math.toRadians(1);
-    public static final double POSITION_SETTLE_SPEED_RADIANS_PER_SECOND = Math.toRadians(5);
-    public static final double POSITION_REFERENCE_TOLERANCE_RADIANS = Math.toRadians(0.1);
-    public static final double POSITION_REFERENCE_SETTLE_SPEED_RADIANS_PER_SECOND = Math.toRadians(0.5);
     // SysId Arm analysis in radians, with Default Position feedback gains.
     public static final double POSITION_KS = 0;
     public static final double POSITION_KG = 0.49;

@@ -75,13 +75,13 @@ normal controls.
 | X | Rotate the wrist clockwise at +4 V |
 | B | Rotate the wrist counterclockwise at −4 V |
 | Left bumper + left stick Y | Manual jog; stick up raises the arm |
-| Left bumper + tap Y | Raise the position target by 5° |
-| Left bumper + tap A | Lower the position target by 5° |
+| Left bumper + tap Y | Raise the pivot target by 30° and hold it |
+| Left bumper + tap A | Lower the pivot target by 30° and hold it |
 | Right bumper + Y | SysId quasistatic forward: gradually increasing positive voltage |
 | Right bumper + A | SysId quasistatic reverse: gradually increasing negative voltage |
 | Right bumper + B | SysId dynamic forward: positive voltage step |
 | Right bumper + X | SysId dynamic reverse: negative voltage step |
-| Release the bumper or a SysId test button | Stop the pivot |
+| Release the right bumper or a SysId test button | Stop the SysId test |
 
 The right stick uses a 0.10 deadband, then scales linearly to full voltage. It works while
 the left stick controls the pivot. Holding the right bumper stops the extension for pivot
@@ -106,17 +106,18 @@ the linearly calibrated distance at `Elevator/ExtensionCm` (42 rotations = 17.4 
 At either limit, the controller blocks further motion in that direction and allows
 the right stick to drive back into range.
 
-Keep holding left bumper during a pivot position move. Once the motion profile finishes and the
-arm is within 1° of the target and moving at 5°/s or less, motor output stops and
-the brake takes over. The motor waits for another tap, even if the arm moves off the
-target. Successive taps adjust the target within the travel limits. Moving the stick
-takes over and clears the target.
+Tap Y or A while holding left bumper. The pivot keeps moving toward the selected angle
+after you release both buttons, then actively holds it. The first tap starts from the
+measured angle. Later taps adjust the previous target within the travel limits. Jogging
+with left bumper and left stick clears the target. Pressing right bumper, entering live
+tuning, leaving enabled teleop, losing the controller, or a pivot feedback or control
+fault also clears the normal target.
 `Arm/TargetDegrees` shows the final target, `Arm/PositionSetpointDegrees` shows
-the profiled angle, and `Arm/PositionMoveActive` shows whether the move is active.
+the profiled angle, and `Arm/PositionMoveActive` stays true while the controller holds a target.
 On the real arm, the roboRIO sends the final angle to the Talon FX. Its Motion Magic
 controller profiles the move and uses the pivot CANcoder for PD feedback with SysId
-feedforward. The shared voltage limit applies, and the configured travel range is
-0° through 100°. The fitted angle offset applies to gravity compensation. Compare
+feedforward. The shared voltage limit and configured travel limits apply.
+The fitted angle offset applies to gravity compensation. Compare
 `Arm/AppliedVolts` with the angle and setpoint during a nudge.
 
 Both bumpers together or multiple SysId face buttons stop the motion. Controller
