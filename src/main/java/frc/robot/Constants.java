@@ -41,13 +41,13 @@ public final class Constants {
     public static final double MANUAL_MAX_VOLTS = 4.0;
     public static final double POSITION_NUDGE_RADIANS = Math.toRadians(30);
     public static final double POSITION_MAX_VELOCITY_RADIANS_PER_SECOND = Math.toRadians(100);
-    public static final double POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED = Math.toRadians(200);
+    public static final double POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED = Math.toRadians(100);
     // SysId Arm analysis in radians, with Default Position feedback gains.
     public static final double POSITION_KS = 0;
     public static final double POSITION_KG = 0.49;
-    public static final double POSITION_KV = 1;
+    public static final double POSITION_KV = 2;
     public static final double POSITION_KA = 0;
-    public static final double POSITION_KP = 40;
+    public static final double POSITION_KP = 5;
     public static final double POSITION_KD = 0.1;
     public static final double GRAVITY_ANGLE_OFFSET_RADIANS = -0.077427;
     public static final double MAX_OUTPUT_VOLTS = 12.00;

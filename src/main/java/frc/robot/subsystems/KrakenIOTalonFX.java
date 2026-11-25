@@ -31,7 +31,7 @@ class KrakenIOTalonFX implements KrakenIO {
     rotorPosition = motor.getRotorPosition();
     motor.stopMotor();
     var output = new MotorOutputConfigs();
-    output.NeutralMode = NeutralModeValue.Brake;
+    output.NeutralMode = NeutralModeValue.Coast;
     output.Inverted = clockwisePositive
         ? InvertedValue.Clockwise_Positive
         : InvertedValue.CounterClockwise_Positive;

@@ -261,6 +261,12 @@ public class Arm extends SubsystemBase implements AutoCloseable {
       return;
     }
     requestedVolts = 0;
+    if (targetAngleRadians < minAngleRadians) {
+      targetAngleRadians = minAngleRadians + 0.2;
+    }
+    if (targetAngleRadians > maxAngleRadians) {
+      targetAngleRadians = maxAngleRadians - 0.2;
+    }
     positionMoveActive = io.setPosition(targetAngleRadians);
     if (!positionMoveActive) {
       outputBlocked = true;

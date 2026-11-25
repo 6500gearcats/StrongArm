@@ -91,7 +91,7 @@ public class ArmIOTalonFX implements ArmIO {
     TalonFXConfiguration motorConfig = new TalonFXConfiguration();
     motorConfig.Voltage.PeakForwardVoltage = ArmControl.MAX_OUTPUT_VOLTS;
     motorConfig.Voltage.PeakReverseVoltage = -ArmControl.MAX_OUTPUT_VOLTS;
-    motorConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
+    motorConfig.MotorOutput.NeutralMode = NeutralModeValue.Coast;
     motorConfig.MotorOutput.Inverted = ArmHardware.MOTOR_CLOCKWISE_POSITIVE
         ? InvertedValue.Clockwise_Positive
         : InvertedValue.CounterClockwise_Positive;
