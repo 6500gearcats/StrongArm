@@ -3,23 +3,33 @@ package frc.robot;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.XboxController.Button;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.subsystems.Arm;
+import frc.robot.subsystems.Elevator;
+import frc.robot.subsystems.Wrist;
 
-/** All controller bindings are here; motor and sensor details stay inside Arm. */
+/** Controller bindings for the pivot, extension, and wrist. */
 public class RobotContainer implements AutoCloseable {
+  private boolean startReleasedInTeleop;
   private final Arm arm;
+  private final Elevator elevator;
+  private final Wrist wrist;
   private final CommandXboxController controller;
 
   public RobotContainer() {
-    this(new Arm(), new CommandXboxController(Constants.Operator.CONTROLLER_PORT));
+    this(new Arm(), new Elevator(), new Wrist(),
+        new CommandXboxController(Constants.Operator.CONTROLLER_PORT));
   }
 
   // Constructor injection also lets tests exercise the real bindings using a virtual controller.
-  RobotContainer(Arm arm, CommandXboxController controller) {
+  RobotContainer(Arm arm, Elevator elevator, Wrist wrist, CommandXboxController controller) {
     this.arm = arm;
+    this.elevator = elevator;
+    this.wrist = wrist;
     this.controller = controller;
     configureBindings();
   }
@@ -27,16 +37,49 @@ public class RobotContainer implements AutoCloseable {
   private void configureBindings() {
     Trigger teleop =
         new Trigger(() -> DriverStation.isTeleopEnabled() && controller.isConnected());
-    Trigger manual =
-        teleop.and(controller.leftBumper()).and(controller.rightBumper().negate());
+    Command tune = arm.liveTune(controller::isConnected, controller.getHID()::getPOV);
+    CommandScheduler.getInstance().getDefaultButtonLoop().bind(() -> {
+      if (!teleop.getAsBoolean()) {
+        startReleasedInTeleop = false;
+        if (tune.isScheduled()) {
+          tune.cancel();
+        }
+        return;
+      }
+      if (!controller.getHID().getStartButton()) {
+        startReleasedInTeleop = true;
+      } else if (startReleasedInTeleop) {
+        startReleasedInTeleop = false;
+        if (tune.isScheduled()) {
+          tune.cancel();
+        } else {
+          CommandScheduler.getInstance().schedule(tune);
+        }
+      }
+    });
+    Trigger normal = teleop.and(() -> !arm.tuningActive());
     Trigger characterize =
-        teleop.and(controller.rightBumper()).and(controller.leftBumper().negate());
+        normal.and(controller.rightBumper()).and(controller.leftBumper().negate());
 
-    manual.whileTrue(
+    Trigger manualEnabled = normal.and(controller.rightBumper().negate());
+    elevator.setDefaultCommand(elevator.manual(() -> manualEnabled.getAsBoolean()
+        ? -MathUtil.applyDeadband(controller.getRightY(), Constants.Operator.STICK_DEADBAND)
+        : 0.0));
+
+    Trigger x = controller.x();
+    Trigger b = controller.b();
+    manualEnabled.and(x).and(b.negate()).whileTrue(wrist.clockwise());
+    manualEnabled.and(b).and(x.negate()).whileTrue(wrist.counterClockwise());
+
+    Trigger leftBumper = controller.leftBumper();
+    arm.setDefaultCommand(
         arm.manual(
-            () ->
-                -MathUtil.applyDeadband(
-                    controller.getLeftY(), Constants.Operator.STICK_DEADBAND)));
+            manualEnabled,
+            () -> leftBumper.getAsBoolean()
+                ? -MathUtil.applyDeadband(controller.getLeftY(), Constants.Operator.STICK_DEADBAND)
+                : 0.0,
+            leftBumper.and(controller.y()),
+            leftBumper.and(controller.a())));
 
     // Exactly one face button must be held. Conflicting buttons stop the current test.
     characterize
@@ -62,12 +105,16 @@ public class RobotContainer implements AutoCloseable {
     return true;
   }
 
-  public void stopArm() {
+  public void stopMechanisms() {
     arm.stop();
+    elevator.stop();
+    wrist.stop();
   }
 
   @Override
   public void close() {
     arm.close();
+    elevator.close();
+    wrist.close();
   }
 }

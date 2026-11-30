@@ -1,0 +1,312 @@
+{
+  "version": 1.0,
+  "grid_size": 48,
+  "tabs": [
+    {
+      "name": "Arm Tuning",
+      "grid_layout": {
+        "layouts": [],
+        "containers": [
+          {
+            "title": "Arm Tuning Active",
+            "x": 0.0,
+            "y": 0.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Boolean Box",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/Active",
+              "period": 0.05,
+              "data_type": "boolean"
+            }
+          },
+          {
+            "title": "Tuning status",
+            "x": 192.0,
+            "y": 0.0,
+            "width": 384.0,
+            "height": 96.0,
+            "type": "Large Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/Status",
+              "period": 0.05,
+              "data_type": "string"
+            }
+          },
+          {
+            "title": "Active target (°)",
+            "x": 576.0,
+            "y": 0.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Large Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/TargetDegrees",
+              "period": 0.05,
+              "data_type": "double"
+            }
+          },
+          {
+            "title": "Applied volts (V)",
+            "x": 768.0,
+            "y": 0.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Large Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/AppliedVolts",
+              "period": 0.05,
+              "data_type": "double"
+            }
+          },
+          {
+            "title": "Stator current (A)",
+            "x": 960.0,
+            "y": 0.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Large Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/CurrentAmps",
+              "period": 0.05,
+              "data_type": "double"
+            }
+          },
+          {
+            "title": "kG (V)",
+            "x": 0.0,
+            "y": 96.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/kG",
+              "period": 0.05,
+              "data_type": "double",
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "kP (V/rad)",
+            "x": 192.0,
+            "y": 96.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/kP",
+              "period": 0.05,
+              "data_type": "double",
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "kD (V per rad/s)",
+            "x": 384.0,
+            "y": 96.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/kD",
+              "period": 0.05,
+              "data_type": "double",
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "kV (V per rad/s)",
+            "x": 576.0,
+            "y": 96.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/kV",
+              "period": 0.05,
+              "data_type": "double",
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Max velocity (°/s)",
+            "x": 768.0,
+            "y": 96.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/MaxVelocityDegPerSec",
+              "period": 0.05,
+              "data_type": "double",
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Max accel (°/s²)",
+            "x": 960.0,
+            "y": 96.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/MaxAccelerationDegPerSec2",
+              "period": 0.05,
+              "data_type": "double",
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "Target (°)",
+            "x": 0.0,
+            "y": 192.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/TargetDegrees",
+              "period": 0.05,
+              "data_type": "double",
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "A (°)",
+            "x": 192.0,
+            "y": 192.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/PresetADegrees",
+              "period": 0.05,
+              "data_type": "double",
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "B (°)",
+            "x": 384.0,
+            "y": 192.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/PresetBDegrees",
+              "period": 0.05,
+              "data_type": "double",
+              "show_submit_button": true
+            }
+          },
+          {
+            "title": "A/B alternating",
+            "x": 576.0,
+            "y": 192.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Boolean Box",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/Tuning/Alternating",
+              "period": 0.05,
+              "data_type": "boolean"
+            }
+          },
+          {
+            "title": "Pivot angle (°)",
+            "x": 768.0,
+            "y": 192.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Large Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/AngleDegrees",
+              "period": 0.05,
+              "data_type": "double"
+            }
+          },
+          {
+            "title": "Velocity (°/s)",
+            "x": 960.0,
+            "y": 192.0,
+            "width": 192.0,
+            "height": 96.0,
+            "type": "Large Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/VelocityDegreesPerSecond",
+              "period": 0.05,
+              "data_type": "double"
+            }
+          },
+          {
+            "title": "Measured angle (°)",
+            "x": 0.0,
+            "y": 288.0,
+            "width": 576.0,
+            "height": 192.0,
+            "type": "Graph",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/AngleDegrees",
+              "period": 0.05,
+              "data_type": "double",
+              "time_displayed": 12.0,
+              "min_value": -90.0,
+              "max_value": 110.0,
+              "color": 4283022040
+            }
+          },
+          {
+            "title": "Profile angle (°)",
+            "x": 576.0,
+            "y": 288.0,
+            "width": 576.0,
+            "height": 192.0,
+            "type": "Graph",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/PositionSetpointDegrees",
+              "period": 0.05,
+              "data_type": "double",
+              "time_displayed": 12.0,
+              "min_value": -90.0,
+              "max_value": 110.0,
+              "color": 4293306703
+            }
+          },
+          {
+            "title": "Measured velocity (°/s)",
+            "x": 0.0,
+            "y": 480.0,
+            "width": 576.0,
+            "height": 192.0,
+            "type": "Graph",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/VelocityDegreesPerSecond",
+              "period": 0.05,
+              "data_type": "double",
+              "time_displayed": 12.0,
+              "min_value": -90.0,
+              "max_value": 110.0,
+              "color": 4283022040
+            }
+          },
+          {
+            "title": "Profile velocity (°/s)",
+            "x": 576.0,
+            "y": 480.0,
+            "width": 576.0,
+            "height": 192.0,
+            "type": "Graph",
+            "properties": {
+              "topic": "/SmartDashboard/Arm/PositionSetpointVelocityDegPerSec",
+              "period": 0.05,
+              "data_type": "double",
+              "time_displayed": 12.0,
+              "min_value": -90.0,
+              "max_value": 110.0,
+              "color": 4293306703
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

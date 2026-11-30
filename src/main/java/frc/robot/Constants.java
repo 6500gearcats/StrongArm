@@ -15,12 +15,45 @@ public final class Constants {
     }
   }
 
+  public static final class ElevatorConfig {
+    public static final int MOTOR_CAN_ID = 14;
+    public static final double MANUAL_MAX_VOLTS = 4.0;
+    public static final double RETRACTED_ROTATIONS = 0.0;
+    public static final double EXTENDED_ROTATIONS = 84.0;
+    public static final double FULL_EXTENSION_CM = 34.8;
+    // Verify positive voltage extends the installed mechanism.
+    public static final boolean MOTOR_CLOCKWISE_POSITIVE = true;
+
+    private ElevatorConfig() {
+    }
+  }
+
+  public static final class WristConfig {
+    public static final int MOTOR_CAN_ID = 15;
+    public static final double MANUAL_VOLTS = 0.5;
+    public static final boolean MOTOR_CLOCKWISE_POSITIVE = true;
+
+    private WristConfig() {
+    }
+  }
+
   public static final class ArmControl {
-    public static final double MANUAL_MAX_VOLTS = 2.0;
-    public static final double MAX_OUTPUT_VOLTS = 4.0;
-    public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.25;
+    public static final double MANUAL_MAX_VOLTS = 4.0;
+    public static final double POSITION_NUDGE_RADIANS = Math.toRadians(30);
+    public static final double POSITION_MAX_VELOCITY_RADIANS_PER_SECOND = Math.toRadians(100);
+    public static final double POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED = Math.toRadians(100);
+    // SysId Arm analysis in radians, with Default Position feedback gains.
+    public static final double POSITION_KS = 0;
+    public static final double POSITION_KG = 0.49;
+    public static final double POSITION_KV = 2;
+    public static final double POSITION_KA = 0;
+    public static final double POSITION_KP = 5;
+    public static final double POSITION_KD = 0.1;
+    public static final double GRAVITY_ANGLE_OFFSET_RADIANS = -0.077427;
+    public static final double MAX_OUTPUT_VOLTS = 12.00;
+    public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.75;
     public static final double SYSID_STEP_VOLTS = 2.0;
-    public static final double SYSID_TIMEOUT_SECONDS = 4.0;
+    public static final double SYSID_TIMEOUT_SECONDS = 5.0;
     public static final double MAX_FEEDBACK_AGE_SECONDS = 0.10;
 
     private ArmControl() {
@@ -43,13 +76,13 @@ public final class Constants {
     public static final int CANCODER_CAN_ID = 13;
     public static final String CAN_BUS = "rio";
     public static final double MOTOR_ROTATIONS_PER_ARM_ROTATION = 1.0;
-    public static final boolean MOTOR_CLOCKWISE_POSITIVE = false;
+    public static final boolean MOTOR_CLOCKWISE_POSITIVE = true;
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
-    public static final double CANCODER_OFFSET_ROTATIONS = -0.276;
-    public static final double MIN_ANGLE_RADIANS = 0.0;
-    public static final double MAX_ANGLE_RADIANS = Math.PI * 2;
-    public static final double SUPPLY_CURRENT_LIMIT_AMPS = 1.0;
-    public static final double STATOR_CURRENT_LIMIT_AMPS = 1.0;
+    public static final double CANCODER_OFFSET_ROTATION = -0.276;
+    public static final double MIN_ANGLE_RADIANS = -Math.toRadians(90.0);
+    public static final double MAX_ANGLE_RADIANS = Math.toRadians(90.0);
+    public static final double SUPPLY_CURRENT_LIMIT_AMPS = 150.0;
+    public static final double STATOR_CURRENT_LIMIT_AMPS = 150.0;
 
     /**
      * The initial shell supports bounded travel inside the CANcoder's signed
@@ -61,8 +94,8 @@ public final class Constants {
           && MOTOR_CAN_ID != CANCODER_CAN_ID
           && !CAN_BUS.isBlank()
           && positiveFinite(MOTOR_ROTATIONS_PER_ARM_ROTATION)
-          && Double.isFinite(CANCODER_OFFSET_ROTATIONS)
-          && Math.abs(CANCODER_OFFSET_ROTATIONS) <= 1.0
+          && Double.isFinite(CANCODER_OFFSET_ROTATION)
+          && Math.abs(CANCODER_OFFSET_ROTATION) <= 1.0
           && Double.isFinite(MIN_ANGLE_RADIANS)
           && Double.isFinite(MAX_ANGLE_RADIANS)
           && MIN_ANGLE_RADIANS > -Math.PI
@@ -91,9 +124,11 @@ public final class Constants {
     public static final double GEAR_REDUCTION = 100.0;
     public static final double LENGTH_METERS = 0.60;
     public static final double MASS_KILOGRAMS = 4.0;
-    public static final double MIN_ANGLE_RADIANS = Math.toRadians(-45);
+    public static final double MIN_ANGLE_RADIANS = Math.toRadians(-90);
     public static final double MAX_ANGLE_RADIANS = Math.toRadians(90);
     public static final double INITIAL_ANGLE_RADIANS = 0.0;
+    public static final double POSITION_KP = 5.0;
+    public static final double POSITION_KI = 3.0;
 
     private ArmSimulation() {
     }

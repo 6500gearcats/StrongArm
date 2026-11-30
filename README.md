@@ -1,16 +1,16 @@
 # StrongArm
 
-GearCats 6500's Java training robot for **one arm**, driven by **one Kraken / Talon FX** with a
-**CANcoder mounted 1:1 on the arm pivot**. Start with manual voltage control and system
-identification (SysId); add feedforward and position control in a later lesson.
+GearCats 6500's Java training robot has a Kraken-driven arm pivot with a 1:1 CANcoder,
+a telescoping extension, and a rotating wrist. The extension and wrist each use a Kraken
+X44 and report motor rotations. The pivot supports manual control, position moves, and
+system identification (SysId).
 
 The project uses WPILib / GradleRIO **2026.2.1**, Java **17**, Gradle **8.11**, and Phoenix
 **26.1.0**. The included wrapper downloads Gradle when necessary. Install the 2026 WPILib tools
 on each student's computer; no separate system Java installation is needed.
 
-**The initial checkout works in simulation. Real motor output is locked.** Unknown hardware
-settings are deliberately `-1` or `Double.NaN`, and `ArmHardware.COMMISSIONED` is `false`.
-The real IO class constructs no CAN devices until that flag and all settings are valid.
+The pivot uses the hardware settings in `Constants.ArmHardware`. The extension uses its own
+`Constants.ElevatorConfig` and runs independently of the pivot commissioning flag.
 
 ## Build and try it
 
@@ -60,31 +60,77 @@ Its entry must be removed from the affected Java workspace cache with that VS Co
 closed; back up the cache preferences before repairing them. Once repaired, reopen the project
 and wait for **Java: Ready** before running **WPILib: Simulate Robot Code**.
 
+## Live pivot tuning in Elastic
+
+Follow the [pivot tuning guide](ARM_TUNING.md) to tune kG, kP, kD, and kV live.
+Open [arm-tuning.json](arm-tuning.json) in Elastic, enable
+teleop, and tap **Start** to hold 0°. Tap **Start** again to stop and restore
+normal controls.
+
 ## Controls
 
 | Hold | Action |
 | --- | --- |
-| Left bumper + left stick Y | Manual jog; stick up raises the arm, capped at 2 V |
+| Right stick Y alone | Extend up to +4 V or retract down to −4 V. Center commands 0 V. |
+| X | Rotate the wrist clockwise at +4 V |
+| B | Rotate the wrist counterclockwise at −4 V |
+| Left bumper + left stick Y | Manual jog; stick up raises the arm |
+| Left bumper + tap Y | Raise the pivot target by 30° and hold it |
+| Left bumper + tap A | Lower the pivot target by 30° and hold it |
 | Right bumper + Y | SysId quasistatic forward: gradually increasing positive voltage |
 | Right bumper + A | SysId quasistatic reverse: gradually increasing negative voltage |
 | Right bumper + B | SysId dynamic forward: positive voltage step |
 | Right bumper + X | SysId dynamic reverse: negative voltage step |
-| Release the bumper or test button | Command zero output |
+| Release the right bumper or a SysId test button | Stop the SysId test |
+
+The right stick uses a 0.10 deadband, then scales linearly to full voltage. It works while
+the left stick controls the pivot. Holding the right bumper stops the extension for pivot
+SysId. Disconnecting the controller or leaving enabled teleop also stops elevator output.
+
+The wrist uses CAN ID 15 on the roboRIO bus. Hold exactly one of X or B to rotate it.
+Holding both buttons or releasing both stops the wrist. The right bumper reserves X and B
+for pivot SysId and stops the wrist. SmartDashboard shows signed motor turns since program
+startup at `Wrist/MotorRotations`. Briefly tap X to verify clockwise motion on the installed
+wrist. If reversed, change `WristConfig.MOTOR_CLOCKWISE_POSITIVE`.
+
+**Extension calibration.** Fully retract the extension before starting or restarting the
+robot program. At startup the Talon FX sets its motor position to zero. Confirm that
+`Elevator/MotorRotations` reads 0 on SmartDashboard while disabled. Disabling and
+re-enabling preserves this reference.
+
+Briefly jog the right stick up at low output to verify extension. If the motor drives
+toward the retracted stop, release the stick and reverse
+`ElevatorConfig.MOTOR_CLOCKWISE_POSITIVE`. The elevator permits travel from **0 to 84
+motor rotations**, corresponding to **0 to 34.8 cm** of extension. SmartDashboard shows
+the linearly calibrated distance at `Elevator/ExtensionCm` (42 rotations = 17.4 cm).
+At either limit, the controller blocks further motion in that direction and allows
+the right stick to drive back into range.
+
+Tap Y or A while holding left bumper. The pivot keeps moving toward the selected angle
+after you release both buttons, then actively holds it. The first tap starts from the
+measured angle. Later taps adjust the previous target within the travel limits. Jogging
+with left bumper and left stick clears the target. Pressing right bumper, entering live
+tuning, leaving enabled teleop, losing the controller, or a pivot feedback or control
+fault also clears the normal target.
+`Arm/TargetDegrees` shows the final target, `Arm/PositionSetpointDegrees` shows
+the profiled angle, and `Arm/PositionMoveActive` stays true while the controller holds a target.
+On the real arm, the roboRIO sends the final angle to the Talon FX. Its Motion Magic
+controller profiles the move and uses the pivot CANcoder for PD feedback with SysId
+feedforward. The shared voltage limit and configured travel limits apply.
+The fitted angle offset applies to gravity compensation. Compare
+`Arm/AppliedVolts` with the angle and setpoint during a nudge.
 
 Both bumpers together or multiple SysId face buttons stop the motion. Controller
 disconnection also cancels the bound command. Each SysId run ends on release, a travel limit,
 a feedback/configuration fault, leaving teleop, or timeout. After a run ends, release the
 controls before starting another run.
 
-Initial SysId settings are **0.25 V/s**, **2 V step**, and **4 seconds maximum**; manual control
-has a **0.10 stick deadband**. These values are adjustable in `Constants.ArmControl`. A shared
-4 V output cap also applies. These are starting settings, not characterized values for the
-real arm. Increase them only as appropriate after commissioning; a test may not move the arm
-enough to collect useful data at the initial voltages.
+SysId uses a **0.35 V/s** ramp, a **1.1 V** step, and a **5-second** timeout.
+Joystick jog uses a **0.10 stick deadband** and a **4 V** maximum. Pivot voltage
+requests also share the **12 V** limit in `Constants.ArmControl`.
 
 **Zero voltage and brake mode do not actively hold an arm against gravity.** Support the
-mechanism when enabling, disabling, releasing controls, or positioning it for a test. This
-first lesson intentionally has no position controller or gravity feedforward.
+mechanism when enabling, disabling, releasing the bumper, or positioning it for a test.
 
 ## How the code fits together
 
@@ -93,7 +139,9 @@ Main -> Robot -> CommandScheduler
           |
           +-> RobotContainer: controller bindings
                     |
-                    +-> Arm: the only subsystem, commands, limits, SysId, telemetry
+                    +-> Elevator -> ElevatorIO (Kraken X44 or simulated rotor)
+                    +-> Wrist -> KrakenIO (Kraken X44 or simulated rotor)
+                    +-> Arm: pivot commands, limits, SysId, telemetry
                           |
                           +-> ArmIO
                                +-> ArmIOTalonFX: real Kraken + CANcoder
@@ -101,7 +149,7 @@ Main -> Robot -> CommandScheduler
 ```
 
 - `Robot` starts WPILib/Driver Station logging and runs the scheduler every **20 ms**. Mode
-  transitions cancel commands and command zero arm output.
+  transitions cancel commands and stop all three motors.
 - `Arm` owns the manual command, `sysIdQuasistatic(Direction)`, and `sysIdDynamic(Direction)`.
   Both control paths use the same voltage checks. The idle command continuously requests zero.
 - `ArmIO.Inputs` contains measured angle, angular velocity, motor voltage, current, sample age,

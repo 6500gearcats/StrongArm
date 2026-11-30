@@ -20,39 +20,39 @@ public class Robot extends TimedRobot {
     CommandScheduler.getInstance().run();
   }
 
-  private void stopCommandsAndArm() {
+  private void stopCommandsAndMechanisms() {
     CommandScheduler.getInstance().cancelAll();
-    container.stopArm();
+    container.stopMechanisms();
   }
 
   @Override
   public void disabledInit() {
-    stopCommandsAndArm();
+    stopCommandsAndMechanisms();
   }
 
   @Override
   public void autonomousInit() {
-    stopCommandsAndArm(); // This training robot has no autonomous motion.
+    stopCommandsAndMechanisms(); // This training robot has no autonomous motion.
   }
 
   @Override
   public void teleopInit() {
-    stopCommandsAndArm();
+    stopCommandsAndMechanisms();
   }
 
   @Override
   public void teleopExit() {
-    stopCommandsAndArm();
+    stopCommandsAndMechanisms();
   }
 
   @Override
   public void testInit() {
-    stopCommandsAndArm();
+    stopCommandsAndMechanisms();
   }
 
   @Override
   public void close() {
-    stopCommandsAndArm();
+    stopCommandsAndMechanisms();
     container.close();
     super.close();
   }

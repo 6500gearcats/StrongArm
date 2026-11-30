@@ -1,15 +1,62 @@
 package frc.robot.subsystems;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.Constants.ArmSimulation;
 import frc.robot.RobotTestBase;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class ArmSimulationTest extends RobotTestBase {
+  @Test
+  void liveDashboardGravityMeasurementReducesSagAndPresetsAlternate() {
+    try (Arm arm = new Arm(new ArmIOSim(), ArmSimulation.MIN_ANGLE_RADIANS,
+        ArmSimulation.MAX_ANGLE_RADIANS)) {
+      ticks(1);
+      var pov = new AtomicInteger(-1);
+      var command = arm.liveTune(() -> true, pov::get);
+      CommandScheduler.getInstance().schedule(command);
+      ticks(400);
+      double sag = SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN);
+      double holdVoltage = SmartDashboard.getNumber("Arm/AppliedVolts", Double.NaN);
+      assertTrue(sag < -0.1);
+      assertTrue(holdVoltage > 0);
+      SmartDashboard.putNumber("Arm/Tuning/kG", holdVoltage);
+      ticks(400);
+      assertTrue(Math.abs(SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN)) < Math.abs(sag) / 4);
+      pov.set(90);
+      ticks(220);
+      assertEquals(-5, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 0.6);
+      ticks(260);
+      assertEquals(15, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 0.6);
+      assertTrue(Double.isFinite(SmartDashboard.getNumber("Arm/PositionSetpointVelocityDegPerSec", Double.NaN)));
+      command.cancel();
+      ticks(1);
+      assertEquals(0, SmartDashboard.getNumber("Arm/AppliedVolts", Double.NaN));
+    }
+  }
+
+  @Test
+  void positionMoveHoldsTargetAgainstGravityAfterButtonRelease() {
+    var up = new AtomicBoolean(true);
+    try (Arm arm = new Arm(new ArmIOSim(),
+        ArmSimulation.MIN_ANGLE_RADIANS, ArmSimulation.MAX_ANGLE_RADIANS)) {
+      CommandScheduler.getInstance().schedule(arm.manual(() -> 0, up::get, () -> false));
+      ticks(3);
+      up.set(false);
+      double target = SmartDashboard.getNumber("Arm/TargetDegrees", Double.NaN);
+      ticks(300);
+      assertTrue(SmartDashboard.getBoolean("Arm/PositionMoveActive", false));
+      assertEquals(target, SmartDashboard.getNumber("Arm/AngleDegrees", Double.NaN), 1.2);
+      assertTrue(SmartDashboard.getNumber("Arm/AppliedVolts", 0.0) > 0);
+    }
+  }
+
   @Test
   void modelHasGravityAndProducesFiniteSensorMeasurements() {
     var io = new ArmIOSim();
