@@ -52,7 +52,7 @@ public class Elevator extends SubsystemBase implements AutoCloseable {
         stop();
         return;
       }
-      if (travelFraction * ElevatorConfig.FULL_EXTENSION_CM > Math.abs(90/Math.sin(arm.getArmAngle())) - 95 && volts > 0) {
+      if (travelFraction * ElevatorConfig.FULL_EXTENSION_CM > Math.abs(90/Math.sin(arm.getArmAngle())) - 105 && volts > 0) {
           io.setVoltage(0);
           return;
       }
@@ -60,6 +60,11 @@ public class Elevator extends SubsystemBase implements AutoCloseable {
     
   }
 
+  public boolean isPastLimit(Arm arm, double step) {
+    double travelFraction = (inputs.motorRotations - ElevatorConfig.RETRACTED_ROTATIONS)
+        / (ElevatorConfig.EXTENDED_ROTATIONS - ElevatorConfig.RETRACTED_ROTATIONS);
+    return travelFraction * ElevatorConfig.FULL_EXTENSION_CM > Math.abs(90/Math.sin(arm.getArmAngle() + step)) - 105; 
+  }
   public void stop() {
     io.setVoltage(0);
   }

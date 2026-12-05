@@ -26,6 +26,7 @@ import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.Constants.ArmControl;
 import frc.robot.Constants.ArmHardware;
 import frc.robot.Constants.ArmSimulation;
+import frc.robot.subsystems.Elevator;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
@@ -197,20 +198,20 @@ public class Arm extends SubsystemBase implements AutoCloseable {
   }
 
   /** Open-loop joystick control for callers without position buttons. */
-  public Command manual(DoubleSupplier demand) {
-    return manual(demand, () -> false, () -> false);
+  public Command manual(DoubleSupplier demand, Elevator elevator) {
+    return manual(demand, () -> false, () -> false, elevator);
   }
 
   /** A face button tap adjusts the target, and closed-loop control holds it. */
-  public Command manual(DoubleSupplier demand, BooleanSupplier up, BooleanSupplier down) {
-    return manual(() -> true, demand, up, down);
+  public Command manual(DoubleSupplier demand, BooleanSupplier up, BooleanSupplier down, Elevator elevator) {
+    return manual(() -> true, demand, up, down, elevator);
   }
 
   public Command manual(BooleanSupplier enabled, DoubleSupplier demand,
-      BooleanSupplier up, BooleanSupplier down) {
+      BooleanSupplier up, BooleanSupplier down, Elevator elevator) {
     return runEnd(
         () -> runManual(enabled.getAsBoolean(), demand.getAsDouble(),
-            up.getAsBoolean(), down.getAsBoolean()),
+            up.getAsBoolean(), down.getAsBoolean(), elevator),
         () -> {
           clearPositionTarget();
           stop();
@@ -229,7 +230,7 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     return isControlEnabled() && minAngleRadians > -Math.PI && maxAngleRadians < Math.PI;
   }
 
-  private void runManual(boolean enabled, double demand, boolean up, boolean down) {
+  private void runManual(boolean enabled, double demand, boolean up, boolean down, Elevator elevator) {
     boolean nudgeUp = up && !upWasPressed && !down;
     boolean nudgeDown = down && !downWasPressed && !up;
     upWasPressed = up;
@@ -257,6 +258,12 @@ public class Arm extends SubsystemBase implements AutoCloseable {
       double previousTarget = Double.isNaN(targetAngleRadians)
           ? inputs.angleRadians : targetAngleRadians;
       double step = nudgeUp ? ArmControl.POSITION_NUDGE_RADIANS : -ArmControl.POSITION_NUDGE_RADIANS;
+
+      if (elevator.isPastLimit(this,step/4) && step < 0) {
+        stop();
+        return;
+      }
+
       targetAngleRadians = MathUtil.clamp(previousTarget + step, minAngleRadians, maxAngleRadians);
     }
 
