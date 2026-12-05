@@ -91,6 +91,10 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     stop();
   }
 
+  public double getArmAngle ( ) {
+    return inputs.angleRadians;
+  }
+
   private void logMeasurements(SysIdRoutineLog log) {
     if (isControlEnabled() && !outputBlocked) {
       // WPILib's angularPosition/angularVelocity helpers convert to rotations. Use

@@ -8,6 +8,7 @@ import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants.ElevatorConfig;
 import java.util.function.DoubleSupplier;
+import frc.robot.subsystems.Arm;
 
 /** Manual voltage control and rotor telemetry for the arm extension. */
 public class Elevator extends SubsystemBase implements AutoCloseable {
@@ -33,20 +34,30 @@ public class Elevator extends SubsystemBase implements AutoCloseable {
   }
 
   /** A signed fraction of full manual voltage, positive to extend. */
-  public Command manual(DoubleSupplier demand) {
-    return runEnd(() -> setManualVoltage(demand.getAsDouble() * ElevatorConfig.MANUAL_MAX_VOLTS),
+  public Command manual(DoubleSupplier demand, Arm arm) {
+    return runEnd(() -> setManualVoltage(demand.getAsDouble() * ElevatorConfig.MANUAL_MAX_VOLTS, arm),
         this::stop).withName("Elevator Manual");
   }
 
-  private void setManualVoltage(double volts) {
-    double rotations = inputs.motorRotations;
-    if (!Double.isFinite(volts) || !Double.isFinite(rotations)
-        || (volts < 0 && rotations <= ElevatorConfig.RETRACTED_ROTATIONS)
-        || (volts > 0 && rotations >= ElevatorConfig.EXTENDED_ROTATIONS)) {
-      stop();
-      return;
-    }
-    io.setVoltage(MathUtil.clamp(volts, -ElevatorConfig.MANUAL_MAX_VOLTS, ElevatorConfig.MANUAL_MAX_VOLTS));
+  private void setManualVoltage(double volts, Arm arm) {
+    SmartDashboard.putNumber("Elevator/MaxExtensionDist", Math.abs(90/Math.sin(arm.getArmAngle())) - 95);
+    SmartDashboard.putNumber("Elevator/ElevatorThinkDir", arm.getArmAngle());
+    double travelFraction = (inputs.motorRotations - ElevatorConfig.RETRACTED_ROTATIONS)
+        / (ElevatorConfig.EXTENDED_ROTATIONS - ElevatorConfig.RETRACTED_ROTATIONS);
+
+      double rotations = inputs.motorRotations;
+      if (!Double.isFinite(volts) || !Double.isFinite(rotations)
+          || (volts < 0 && rotations <= ElevatorConfig.RETRACTED_ROTATIONS)
+          || (volts > 0 && rotations >= ElevatorConfig.EXTENDED_ROTATIONS)) {
+        stop();
+        return;
+      }
+      if (travelFraction * ElevatorConfig.FULL_EXTENSION_CM > Math.abs(90/Math.sin(arm.getArmAngle())) - 95 && volts > 0) {
+          io.setVoltage(0);
+          return;
+      }
+      io.setVoltage(MathUtil.clamp(volts, -ElevatorConfig.MANUAL_MAX_VOLTS, ElevatorConfig.MANUAL_MAX_VOLTS));
+    
   }
 
   public void stop() {

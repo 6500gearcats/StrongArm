@@ -39,7 +39,7 @@ public final class Constants {
 
   public static final class ArmControl {
     public static final double MANUAL_MAX_VOLTS = 4.0;
-    public static final double POSITION_NUDGE_RADIANS = Math.toRadians(30);
+    public static final double POSITION_NUDGE_RADIANS = Math.toRadians(10);
     public static final double POSITION_MAX_VELOCITY_RADIANS_PER_SECOND = Math.toRadians(100);
     public static final double POSITION_MAX_ACCELERATION_RADIANS_PER_SECOND_SQUARED = Math.toRadians(100);
     // SysId Arm analysis in radians, with Default Position feedback gains.
@@ -49,6 +49,11 @@ public final class Constants {
     public static final double POSITION_KA = 0;
     public static final double POSITION_KP = 5;
     public static final double POSITION_KD = 0.1;
+    public static final double ELEVATOR_KS = 0; //elevator pd controller needs values
+    public static final double ELEVATOR_KV = 0.1;
+    public static final double ELEVATOR_KA = 0.1;
+    public static final double ELEVATOR_KP = 0.5;
+    public static final double ELEVATOR_KD = 0.25;
     public static final double GRAVITY_ANGLE_OFFSET_RADIANS = -0.077427;
     public static final double MAX_OUTPUT_VOLTS = 12.00;
     public static final double SYSID_RAMP_VOLTS_PER_SECOND = 0.75;
@@ -79,7 +84,7 @@ public final class Constants {
     public static final boolean MOTOR_CLOCKWISE_POSITIVE = true;
     public static final boolean CANCODER_CLOCKWISE_POSITIVE = false;
     public static final double CANCODER_OFFSET_ROTATION = -0.276;
-    public static final double MIN_ANGLE_RADIANS = -Math.toRadians(90.0);
+    public static final double MIN_ANGLE_RADIANS = -Math.toRadians(80.0);
     public static final double MAX_ANGLE_RADIANS = Math.toRadians(90.0);
     public static final double SUPPLY_CURRENT_LIMIT_AMPS = 150.0;
     public static final double STATOR_CURRENT_LIMIT_AMPS = 150.0;
