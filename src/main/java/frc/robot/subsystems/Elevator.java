@@ -39,7 +39,14 @@ public class Elevator extends SubsystemBase implements AutoCloseable {
       m_elevator.set(0);
       return;
     }
+
     m_elevator.set(speed);
+    if(rotations > ElevatorConfig.EXTENDED_ROTATIONS && speed > 0){
+      m_elevator.set(0);
+    }
+    if(rotations < ElevatorConfig.RETRACTED_ROTATIONS && speed < 0){
+      m_elevator.set(0);
+    }
   }
 
   private final VelocityVoltage velocityRequest = new VelocityVoltage(0).withSlot(0).withEnableFOC(false);
