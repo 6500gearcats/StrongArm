@@ -26,7 +26,6 @@ import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.Constants.ArmControl;
 import frc.robot.Constants.ArmHardware;
 import frc.robot.Constants.ArmSimulation;
-import frc.robot.subsystems.Elevator;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
@@ -92,7 +91,7 @@ public class Arm extends SubsystemBase implements AutoCloseable {
     stop();
   }
 
-  public double getArmAngle ( ) {
+  public double getArmAngle() {
     return inputs.angleRadians;
   }
 
@@ -256,10 +255,11 @@ public class Arm extends SubsystemBase implements AutoCloseable {
         return;
       }
       double previousTarget = Double.isNaN(targetAngleRadians)
-          ? inputs.angleRadians : targetAngleRadians;
+          ? inputs.angleRadians
+          : targetAngleRadians;
       double step = nudgeUp ? ArmControl.POSITION_NUDGE_RADIANS : -ArmControl.POSITION_NUDGE_RADIANS;
 
-      if (elevator.isPastLimit(this,step/4) && step < 0) {
+      if (elevator.isPastLimit(this, step / 4) && step < 0) {
         stop();
         return;
       }

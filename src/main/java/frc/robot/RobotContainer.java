@@ -8,6 +8,7 @@ import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
+import frc.robot.commands.MoveElevator;
 import frc.robot.subsystems.Arm;
 import frc.robot.subsystems.Elevator;
 import frc.robot.subsystems.Wrist;
@@ -25,7 +26,8 @@ public class RobotContainer implements AutoCloseable {
         new CommandXboxController(Constants.Operator.CONTROLLER_PORT));
   }
 
-  // Constructor injection also lets tests exercise the real bindings using a virtual controller.
+  // Constructor injection also lets tests exercise the real bindings using a
+  // virtual controller.
   RobotContainer(Arm arm, Elevator elevator, Wrist wrist, CommandXboxController controller) {
     this.arm = arm;
     this.elevator = elevator;
@@ -35,8 +37,7 @@ public class RobotContainer implements AutoCloseable {
   }
 
   private void configureBindings() {
-    Trigger teleop =
-        new Trigger(() -> DriverStation.isTeleopEnabled() && controller.isConnected());
+    Trigger teleop = new Trigger(() -> DriverStation.isTeleopEnabled() && controller.isConnected());
     Command tune = arm.liveTune(controller::isConnected, controller.getHID()::getPOV);
     CommandScheduler.getInstance().getDefaultButtonLoop().bind(() -> {
       if (!teleop.getAsBoolean()) {
@@ -58,30 +59,31 @@ public class RobotContainer implements AutoCloseable {
       }
     });
     Trigger normal = teleop.and(() -> !arm.tuningActive());
-    Trigger manual =
-        normal.and(controller.leftBumper()).and(controller.rightBumper().negate());
-    Trigger characterize =
-        normal.and(controller.rightBumper()).and(controller.leftBumper().negate());
+    Trigger manual = normal.and(controller.leftBumper()).and(controller.rightBumper().negate());
+    Trigger characterize = normal.and(controller.rightBumper()).and(controller.leftBumper().negate());
 
     Trigger manualEnabled = normal.and(controller.rightBumper().negate());
-    elevator.setDefaultCommand(elevator.manual(() -> manualEnabled.getAsBoolean()
-        ? -MathUtil.applyDeadband(controller.getRightY(), Constants.Operator.STICK_DEADBAND)
-        : 0.0, arm));
+    // elevator.setDefaultCommand(elevator.manual(() -> manualEnabled.getAsBoolean()
+    // ? -MathUtil.applyDeadband(controller.getRightY(),
+    // Constants.Operator.STICK_DEADBAND)
+    // : 0.0, arm));
+    controller.x().whileTrue(new MoveElevator(elevator, arm, 0.1));
+    controller.b().whileTrue(new MoveElevator(elevator, arm, -0.1));
 
     Trigger x = controller.x();
     Trigger b = controller.b();
-    manualEnabled.and(x).and(b.negate()).whileTrue(wrist.clockwise());
-    manualEnabled.and(b).and(x.negate()).whileTrue(wrist.counterClockwise());
+    // manualEnabled.and(x).and(b.negate()).whileTrue(wrist.clockwise());
+    // manualEnabled.and(b).and(x.negate()).whileTrue(wrist.counterClockwise());
 
     manual.whileTrue(
         arm.manual(
-            () ->
-                -MathUtil.applyDeadband(
-                    controller.getLeftY(), Constants.Operator.STICK_DEADBAND),
+            () -> -MathUtil.applyDeadband(
+                controller.getLeftY(), Constants.Operator.STICK_DEADBAND),
             controller.getHID()::getYButton,
             controller.getHID()::getAButton, elevator));
 
-    // Exactly one face button must be held. Conflicting buttons stop the current test.
+    // Exactly one face button must be held. Conflicting buttons stop the current
+    // test.
     characterize
         .and(() -> onlyFaceButton(Button.kY))
         .whileTrue(arm.sysIdQuasistatic(Direction.kForward));
@@ -97,7 +99,7 @@ public class RobotContainer implements AutoCloseable {
   }
 
   private boolean onlyFaceButton(Button selected) {
-    for (Button button : new Button[] {Button.kA, Button.kB, Button.kX, Button.kY}) {
+    for (Button button : new Button[] { Button.kA, Button.kB, Button.kX, Button.kY }) {
       if (controller.getHID().getRawButton(button.value) != (button == selected)) {
         return false;
       }
