@@ -18,8 +18,8 @@ public final class Constants {
   public static final class ElevatorConfig {
     public static final int MOTOR_CAN_ID = 14;
     public static final double MANUAL_MAX_VOLTS = 4.0;
-    public static final double RETRACTED_ROTATIONS = 0.0;
-    public static final double EXTENDED_ROTATIONS = 84.0;
+    public static final double RETRACTED_ROTATIONS = 1.0;
+    public static final double EXTENDED_ROTATIONS = 81.0;
     public static final double FULL_EXTENSION_CM = 34.8;
     // Verify positive voltage extends the installed mechanism.
     public static final boolean MOTOR_CLOCKWISE_POSITIVE = true;

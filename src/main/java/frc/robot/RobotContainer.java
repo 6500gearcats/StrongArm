@@ -67,8 +67,8 @@ public class RobotContainer implements AutoCloseable {
     // ? -MathUtil.applyDeadband(controller.getRightY(),
     // Constants.Operator.STICK_DEADBAND)
     // : 0.0, arm));
-    controller.x().whileTrue(new MoveElevator(elevator, arm, 0.1));
-    controller.b().whileTrue(new MoveElevator(elevator, arm, -0.1));
+    controller.x().whileTrue(new MoveElevator(elevator, arm, 0.5));
+    controller.b().whileTrue(new MoveElevator(elevator, arm, -0.5));
 
     Trigger x = controller.x();
     Trigger b = controller.b();
