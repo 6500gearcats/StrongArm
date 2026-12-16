@@ -60,6 +60,7 @@ class KrakenIOTalonFX implements KrakenIO {
         : Double.NaN;
   }
 
+
   @Override
   public void setVoltage(double volts) {
     if (!configured || volts == 0 || !motor.setControl(voltageRequest.withOutput(volts)).isOK()) {

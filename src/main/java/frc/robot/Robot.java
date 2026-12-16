@@ -22,7 +22,6 @@ public class Robot extends TimedRobot {
 
   private void stopCommandsAndMechanisms() {
     CommandScheduler.getInstance().cancelAll();
-    container.stopMechanisms();
   }
 
   @Override
@@ -48,12 +47,5 @@ public class Robot extends TimedRobot {
   @Override
   public void testInit() {
     stopCommandsAndMechanisms();
-  }
-
-  @Override
-  public void close() {
-    stopCommandsAndMechanisms();
-    container.close();
-    super.close();
   }
 }

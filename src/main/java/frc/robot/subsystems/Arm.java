@@ -259,7 +259,7 @@ public class Arm extends SubsystemBase implements AutoCloseable {
           : targetAngleRadians;
       double step = nudgeUp ? ArmControl.POSITION_NUDGE_RADIANS : -ArmControl.POSITION_NUDGE_RADIANS;
 
-      if (elevator.isPastLimit(this, step / 4) && step < 0) {
+      if (elevator.isPastLimit(step / 4) && step < 0) {
         stop();
         return;
       }

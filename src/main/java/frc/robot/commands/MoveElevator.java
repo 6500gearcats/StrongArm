@@ -13,14 +13,12 @@ public class MoveElevator extends Command {
 
   private Elevator m_elevator;
   private double m_speed;
-  private Arm m_arm;
 
   /** Creates a new MoveElevator. */
-  public MoveElevator(Elevator elevator, Arm arm, double speed) {
+  public MoveElevator(Elevator elevator, double speed) {
     // Use addRequirements() here to declare subsystem dependencies.
     this.m_elevator = elevator;
     this.m_speed = speed;
-    this.m_arm = arm;
   }
 
   // Called when the command is initially scheduled.
@@ -31,13 +29,13 @@ public class MoveElevator extends Command {
   // Called every time the scheduler runs while the command is scheduled.
   @Override
   public void execute() {
-    m_elevator.setSpeed(m_arm, m_speed);
+    m_elevator.setSpeed(m_speed);
   }
 
   // Called once the command ends or is interrupted.
   @Override
   public void end(boolean interrupted) {
-    m_elevator.setSpeed(m_arm, 0);
+    m_elevator.setSpeed(0);
   }
 
   // Returns true when the command should end.
